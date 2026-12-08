@@ -2053,6 +2053,37 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void SchemaNamingStyle_IsChosenInTheCatalogDialog_ChangedFromTheCardMenu_AndShownInTheEntityDialog()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument catalog = LoadWpfXaml("Views", "CatalogModalView.xaml");
+        XElement Named(XDocument document, string name) => Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(x + "Name") == name);
+
+        XElement panel = Named(catalog, "SchemaNamingStylePanel");
+        Assert.Equal("{Binding ShowsNamingStyle, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)panel.Attribute("Visibility"));
+        XElement comboBox = Named(catalog, "NamingStyleComboBox");
+        Assert.Equal("{Binding NamingStyleOptions}", (string?)comboBox.Attribute("ItemsSource"));
+        Assert.Equal("{Binding SelectedNamingStyle}", (string?)comboBox.Attribute("SelectedItem"));
+        Assert.Equal("{Binding ElementName=NamingStyleLabel}", (string?)comboBox.Attribute("AutomationProperties.LabeledBy"));
+        Assert.Equal("{Binding SelectedNamingStyle.Example}", (string?)Named(catalog, "NamingStyleExample").Attribute("Text"));
+        // Save serves the naming style dialog as well as the name dialogs.
+        Assert.Contains(catalog.Descendants(), static element => element.Name.LocalName == "Button" &&
+            (string?)element.Attribute("Command") == "{Binding SubmitNameCommand}" &&
+            (string?)element.Attribute("Visibility") == "{Binding ShowsSave, Converter={StaticResource BooleanToVisibilityConverter}}");
+
+        XDocument page = LoadWpfXaml("Views", "ProjectSchemasView.xaml");
+        Assert.Equal(["_Rename", "_Naming style…", "Re_cycle"], page.Descendants()
+            .Where(static element => element.Name.LocalName == "MenuItem")
+            .Select(static element => (string?)element.Attribute("Header")));
+        XElement savedAs = Named(page, "SchemaEntitySavedAs");
+        Assert.Equal("{Binding SavedAsText}", (string?)savedAs.Attribute("Text"));
+        Assert.Equal("{Binding HasSavedAsText, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)savedAs.Attribute("Visibility"));
+    }
+
+    [Fact]
     public void Schemas_AreReachedFromTheProjectTabsAndEditedThroughDetailsAndADialog()
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";

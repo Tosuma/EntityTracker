@@ -1841,6 +1841,75 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
+    public async Task NamingStyle_IsChosenWhenASchemaIsCreated_SpellsNewEntities_AndCanBeChanged()
+    {
+        await using ShellHarness harness = await ShellHarness.CreateAsync();
+        using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
+            lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true));
+        await shell.InitializeAsync();
+        Assert.True(await shell.NavigateAsync(ShellDestination.Schemas));
+        ProjectSchemasViewModel page = Assert.IsType<ProjectSchemasViewModel>(shell.SchemasPage);
+
+        // Create schema asks for the style, As written first; renaming doesn't.
+        page.CreateSchemaCommand.Execute(null);
+        Assert.True(shell.Catalog.ShowsNamingStyle);
+        Assert.Equal(EntityNamingStyle.AsWritten, shell.Catalog.SelectedNamingStyle.Style);
+        Assert.Equal(["As written", "PascalCase", "camelCase", "snake_case", "SCREAMING_SNAKE_CASE", "kebab-case"],
+            shell.Catalog.NamingStyleOptions.Select(option => option.Label));
+        shell.Catalog.Name = "Core model";
+        shell.Catalog.SelectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.SnakeCase);
+        Assert.Equal("Order line becomes order_line", shell.Catalog.SelectedNamingStyle.Example);
+        shell.Catalog.SubmitNameCommand.Execute(null);
+        await WaitUntilAsync(() => Task.FromResult(page.Editor?.SchemaName == "Core model"));
+        SchemaEditorViewModel editor = page.Editor!;
+        Assert.Equal(EntityNamingStyle.SnakeCase, editor.Schema.NamingStyle);
+
+        // The entity dialog says how a new name will be saved, and adds new dependencies in the style.
+        editor.NewEntityCommand.Execute(null);
+        SchemaEntityFormViewModel form = editor.Form;
+        form.Name = "Customer order";
+        Assert.Equal("Saved as customer_order", form.SavedAsText);
+        form.Name = "customer_order";
+        Assert.False(form.HasSavedAsText);
+        form.NewDependencyText = "Price List";
+        Assert.Equal("Add price_list to the schema", form.AddDependencyLabel);
+        form.AddDependencyCommand.Execute(null);
+        Assert.Equal(["price_list"], form.Dependencies);
+        form.SaveCommand.Execute(null);
+        await WaitUntilAsync(() => Task.FromResult(editor.Rows.Count == 2 && !form.IsOpen));
+        Assert.Equal(["customer_order", "price_list"], editor.Rows.Select(row => row.Name));
+
+        // An existing entity is found in any spelling, and editing it says nothing about the style.
+        editor.NewEntityCommand.Execute(null);
+        form.NewDependencyText = "CustomerOrder";
+        Assert.Equal("Add", form.AddDependencyLabel);
+        form.AddDependencyCommand.Execute(null);
+        Assert.Equal(["customer_order"], form.Dependencies);
+        form.CancelCommand.Execute(null);
+        editor.SelectedRow = editor.Rows.Single(row => row.Name == "customer_order");
+        editor.EditCommand.Execute(null);
+        form.Name = "Customer Order";
+        Assert.False(form.HasSavedAsText);
+        form.CancelCommand.Execute(null);
+
+        // The card's Naming style… changes it; existing names stay.
+        page.BackToListCommand.Execute(null);
+        page.ChangeNamingStyle(page.Schemas.Single().Schema);
+        Assert.Equal("Naming style", shell.Catalog.DialogTitle);
+        Assert.True(shell.Catalog.ShowsNamingStyle);
+        Assert.False(shell.Catalog.IsNameDialog);
+        Assert.True(shell.Catalog.ShowsSave);
+        Assert.Equal(EntityNamingStyle.SnakeCase, shell.Catalog.SelectedNamingStyle.Style);
+        shell.Catalog.SelectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.PascalCase);
+        shell.Catalog.SubmitNameCommand.Execute(null);
+        await WaitUntilAsync(() => Task.FromResult(
+            !shell.Catalog.IsOpen && page.Schemas.Single().Schema.NamingStyle == EntityNamingStyle.PascalCase));
+        page.RenameSchema(page.Schemas.Single().Schema);
+        Assert.False(shell.Catalog.ShowsNamingStyle);
+        shell.Catalog.CancelCommand.Execute(null);
+    }
+
+    [Fact]
     public async Task ConvertToSchema_ListsWhatHappensAndConvertsOnConfirm()
     {
         await using ShellHarness harness = await ShellHarness.CreateAsync();

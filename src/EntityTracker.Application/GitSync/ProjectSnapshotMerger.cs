@@ -242,6 +242,7 @@ public sealed class ProjectSnapshotMerger
         SnapshotSchema merged = l with
         {
             Name = Field(path + "/Name", b.Name, l.Name, r.Name),
+            NamingStyle = Field(path + "/NamingStyle", b.NamingStyle, l.NamingStyle, r.NamingStyle),
             CreatedAtUtc = Field(path + "/CreatedAtUtc", b.CreatedAtUtc, l.CreatedAtUtc, r.CreatedAtUtc),
             LifecycleState = Field(path + "/LifecycleState", b.LifecycleState,
                 l.LifecycleState, r.LifecycleState, ProjectConflictKind.Lifecycle),

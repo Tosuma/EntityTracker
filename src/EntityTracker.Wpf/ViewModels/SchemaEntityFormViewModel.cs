@@ -87,6 +87,22 @@ public sealed class SchemaEntityFormViewModel : INotifyPropertyChanged
         set { if (SetField(ref _name, value ?? string.Empty)) OnFormChanged(); }
     }
 
+    /// <summary>
+    /// "Saved as ‹name›" when the schema's naming style spells a new entity's name differently from how it
+    /// was typed; empty otherwise.
+    /// </summary>
+    public string SavedAsText
+    {
+        get
+        {
+            if (!IsNewEntity || Name.Trim().Length == 0) return string.Empty;
+            string styled = Styled(Name);
+            return styled == Name.Trim() ? string.Empty : $"Saved as {styled}";
+        }
+    }
+
+    public bool HasSavedAsText => SavedAsText.Length > 0;
+
     public string Group
     {
         get => _group;
@@ -106,7 +122,7 @@ public sealed class SchemaEntityFormViewModel : INotifyPropertyChanged
 
     /// <summary>Names the entity depends on that the schema doesn't have yet; saving adds them.</summary>
     public IReadOnlyList<string> NewDependencyNames => Dependencies
-        .Where(name => !_editor.Rows.Any(row => SameName(row.Name, name)))
+        .Where(name => FindRow(name) is null)
         .ToArray();
 
     public bool HasNewDependencyNames => NewDependencyNames.Count > 0;
@@ -132,9 +148,9 @@ public sealed class SchemaEntityFormViewModel : INotifyPropertyChanged
         get
         {
             string name = NewDependencyText.Trim();
-            return name.Length == 0 || _editor.Rows.Any(row => SameName(row.Name, name))
+            return name.Length == 0 || FindRow(name) is not null
                 ? "Add"
-                : $"Add {name} to the schema";
+                : $"Add {Styled(name)} to the schema";
         }
     }
 
@@ -248,14 +264,14 @@ public sealed class SchemaEntityFormViewModel : INotifyPropertyChanged
         string name = NewDependencyText.Trim();
         if (name.Length == 0) return;
         ErrorMessage = null;
-        if (SameName(name, Name))
+        if (SameName(name, Name) || IsNewEntity && SameName(Styled(name), Styled(Name)))
         {
             ErrorMessage = "An entity cannot depend on itself.";
             return;
         }
 
-        // An existing entity is added under its own spelling.
-        string existing = _editor.Rows.FirstOrDefault(row => SameName(row.Name, name))?.Name ?? name;
+        // An existing entity is added under its own spelling; a new one as the schema's style spells it.
+        string existing = FindRow(name)?.Name ?? Styled(name);
         if (!Dependencies.Any(dependency => SameName(dependency, existing)))
             Dependencies.Add(existing);
         NewDependencyText = string.Empty;
@@ -352,7 +368,16 @@ public sealed class SchemaEntityFormViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(NewDependencyNamesText));
         OnPropertyChanged(nameof(DependencyChoices));
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        OnPropertyChanged(nameof(SavedAsText));
+        OnPropertyChanged(nameof(HasSavedAsText));
     }
+
+    private string Styled(string name) => EntityNamingStyles.Apply(name, _editor.Schema.NamingStyle);
+
+    /// <summary>The schema's entity a typed name means: the same name, or the name the style spells it as.</summary>
+    private SchemaEntityRow? FindRow(string name) =>
+        _editor.Rows.FirstOrDefault(row => SameName(row.Name, name)) ??
+        _editor.Rows.FirstOrDefault(row => SameName(row.Name, Styled(name)));
 
     private void NotifyCommands()
     {

@@ -72,6 +72,8 @@
                                                     <ContextMenu Placement="Bottom">
                                                         <MenuItem Header="_Rename" Click="OnRenameSchema"
                                                                   AutomationProperties.Name="{Binding Name, StringFormat=Rename schema {0}}" />
+                                                        <MenuItem Header="_Naming style…" Click="OnSchemaNamingStyle"
+                                                                  AutomationProperties.Name="{Binding Name, StringFormat=Change the naming style of schema {0}}" />
                                                         <MenuItem Header="Re_cycle" Click="OnRecycleSchema"
                                                                   AutomationProperties.Name="{Binding Name, StringFormat=Recycle schema {0}}"
                                                                   Style="{StaticResource DangerMenuItemStyle}" />
@@ -455,6 +457,11 @@
                                          controls:Placeholder.Text="Name of the entity"
                                          AutomationProperties.LabeledBy="{Binding ElementName=SchemaEntityNameLabel}"
                                          Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                <!-- The schema's naming style spells a new entity's name; say so when it changes it. -->
+                                <TextBlock x:Name="SchemaEntitySavedAs" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding SavedAsText}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Visibility="{Binding HasSavedAsText, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Label x:Name="SchemaEntityGroupLabel" Margin="0,12,0,0" Padding="0,0,0,4" Content="_Group"
                                        Target="{Binding ElementName=SchemaEntityGroupBox}" />
                                 <TextBox x:Name="SchemaEntityGroupBox"

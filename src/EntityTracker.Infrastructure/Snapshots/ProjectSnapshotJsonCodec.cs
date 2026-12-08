@@ -93,7 +93,7 @@ public sealed class ProjectSnapshotJsonCodec : IProjectSnapshotCodec
             {
                 string prefix = SchemaPrefix(schema.Id);
                 files[prefix + "schema.json"] = JsonSerializer.SerializeToUtf8Bytes(
-                    SchemaDocument.From(schema), JsonOptions);
+                    SchemaDocument.From(schema, snapshot.FormatVersion), JsonOptions);
                 foreach (SnapshotSchemaEntity entity in schema.Entities.OrderBy(e => e.Id))
                     files[prefix + $"entities/{entity.Id:D}.json"] = JsonSerializer.SerializeToUtf8Bytes(
                         entity with { Dependencies = entity.Dependencies.Order().ToArray() }, JsonOptions);
@@ -427,13 +427,19 @@ public sealed class ProjectSnapshotJsonCodec : IProjectSnapshotCodec
     /// <summary>Format 11: a schema's catalog fields; its entities are documents of their own.</summary>
     private sealed record SchemaDocument(
         Guid Id, Guid ProjectId, string Name, string LifecycleState,
-        DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, DateTimeOffset? RecycledAtUtc)
+        DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, DateTimeOffset? RecycledAtUtc,
+        // Format 14: the naming style. Older formats leave it out.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? NamingStyle = null)
     {
-        public static SchemaDocument From(SnapshotSchema schema) => new(schema.Id, schema.ProjectId,
-            schema.Name, schema.LifecycleState, schema.CreatedAtUtc, schema.UpdatedAtUtc, schema.RecycledAtUtc);
+        public static SchemaDocument From(SnapshotSchema schema, int formatVersion) => new(schema.Id,
+            schema.ProjectId, schema.Name, schema.LifecycleState, schema.CreatedAtUtc, schema.UpdatedAtUtc,
+            schema.RecycledAtUtc,
+            formatVersion >= ProjectSnapshot.FirstNamingStyleFormatVersion ? schema.NamingStyle : null);
 
         public SnapshotSchema ToSnapshotSchema(IReadOnlyList<SnapshotSchemaEntity> entities) => new(Id, ProjectId,
-            Name, LifecycleState, CreatedAtUtc, UpdatedAtUtc, RecycledAtUtc, entities);
+            Name, LifecycleState, CreatedAtUtc, UpdatedAtUtc, RecycledAtUtc, entities,
+            NamingStyle ?? SnapshotSchema.DefaultNamingStyle);
     }
 
     private sealed record TrackerDocument(

@@ -11,7 +11,8 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
     private const string SelectSql = """
         SELECT schema_row.id, schema_row.project_id, schema_row.name,
                schema_row.created_at_utc, schema_row.updated_at_utc, schema_row.recycled_at_utc,
-               (SELECT COUNT(*) FROM schema_entities entity WHERE entity.schema_id = schema_row.id)
+               (SELECT COUNT(*) FROM schema_entities entity WHERE entity.schema_id = schema_row.id),
+               schema_row.naming_style
         FROM schemas schema_row
         """;
 
@@ -114,8 +115,9 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
         await using SqliteConnection connection = await database.OpenConnectionAsync(cancellationToken);
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO schemas (id, project_id, name, created_at_utc, updated_at_utc, recycled_at_utc)
-            SELECT $id, $projectId, $name, $created, $updated, $recycled
+            INSERT INTO schemas (id, project_id, name, created_at_utc, updated_at_utc, recycled_at_utc,
+                                 naming_style)
+            SELECT $id, $projectId, $name, $created, $updated, $recycled, $namingStyle
             FROM projects WHERE id = $projectId AND recycled_at_utc IS NULL;
             """;
         command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(schema.Id));
@@ -126,6 +128,7 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
         command.Parameters.AddWithValue("$recycled", schema.RecycledAtUtc is { } recycled
             ? SqlitePersistenceValues.FormatTimestamp(recycled)
             : DBNull.Value);
+        command.Parameters.AddWithValue("$namingStyle", schema.NamingStyle.ToString());
         try
         {
             if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
@@ -156,6 +159,25 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
         {
             throw new InvalidOperationException("The schema name is already reserved.", exception);
         }
+    }
+
+    public async Task SetNamingStyleAsync(
+        SchemaId schemaId,
+        EntityNamingStyle namingStyle,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(schemaId);
+        if (!Enum.IsDefined(namingStyle))
+            throw new ArgumentOutOfRangeException(nameof(namingStyle));
+        await using SqliteConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText =
+            "UPDATE schemas SET naming_style = $style, updated_at_utc = $timestamp WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(schemaId));
+        command.Parameters.AddWithValue("$style", namingStyle.ToString());
+        command.Parameters.AddWithValue("$timestamp", Now());
+        if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
+            throw new InvalidOperationException("The schema no longer exists.");
     }
 
     public async Task SetLifecycleAsync(
@@ -311,7 +333,13 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
         reader.IsDBNull(5) ? CatalogLifecycleState.Active : CatalogLifecycleState.Recycled,
         reader.IsDBNull(5)
             ? null
-            : SqlitePersistenceValues.ParseTimestamp(reader.GetString(5), "schema recycle timestamp"));
+            : SqlitePersistenceValues.ParseTimestamp(reader.GetString(5), "schema recycle timestamp"),
+        ParseNamingStyle(reader.GetString(7)));
+
+    internal static EntityNamingStyle ParseNamingStyle(string value) =>
+        Enum.TryParse(value, ignoreCase: false, out EntityNamingStyle style) && Enum.IsDefined(style)
+            ? style
+            : throw new InvalidDataException($"The schema naming style '{value}' is not supported.");
 
     private static void AddDependency(SqliteCommand command, SchemaDependency dependency)
     {

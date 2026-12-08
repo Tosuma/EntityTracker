@@ -183,7 +183,8 @@ public sealed class SqliteProjectSnapshotStore(SqliteDatabase database) : IProje
                     entity.Guid("id"), entity.Guid("schema_id"), entity.Str("name"), entity.Str("group_name"),
                     schemaDependenciesByEntity[entity.Str("id")].Select(d => d.Guid("dependency_entity_id"))
                         .Order().ToArray()))
-                .OrderBy(entity => entity.Id).ToArray()))
+                .OrderBy(entity => entity.Id).ToArray(),
+            schema.Str("naming_style")))
             .OrderBy(schema => schema.Id).ToArray();
         ProjectSnapshot snapshot = new(ProjectSnapshot.CurrentFormatVersion, projectModel,
             trackers, developers, schemas);
@@ -269,9 +270,9 @@ public sealed class SqliteProjectSnapshotStore(SqliteDatabase database) : IProje
         foreach (SnapshotSchema schema in snapshot.Schemas ?? [])
         {
             await InsertAsync(connection, transaction, "schemas",
-                ["id", "project_id", "name", "created_at_utc", "updated_at_utc", "recycled_at_utc"],
+                ["id", "project_id", "name", "created_at_utc", "updated_at_utc", "recycled_at_utc", "naming_style"],
                 [Id(schema.Id), projectId, schema.Name, Time(schema.CreatedAtUtc), Time(schema.UpdatedAtUtc),
-                 TimeOrNull(schema.RecycledAtUtc)], cancellationToken);
+                 TimeOrNull(schema.RecycledAtUtc), schema.NamingStyle], cancellationToken);
             foreach (SnapshotSchemaEntity entity in schema.Entities)
                 await InsertAsync(connection, transaction, "schema_entities",
                     ["id", "schema_id", "name", "group_name"],

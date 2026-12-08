@@ -55,6 +55,13 @@ internal static class SqliteSchemaMigration
         END;
         """;
 
+    /// <summary>Version 30: how the names of entities a schema gains are spelled (<c>EntityNamingStyle</c>).</summary>
+    internal const string NamingStyleSql = """
+        ALTER TABLE schemas ADD COLUMN naming_style TEXT NOT NULL DEFAULT 'AsWritten'
+            CHECK (naming_style IN ('AsWritten', 'PascalCase', 'CamelCase', 'SnakeCase', 'ScreamingSnakeCase',
+                                    'KebabCase'));
+        """;
+
     internal static async Task MigrateAsync(
         SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
     {

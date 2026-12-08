@@ -29,7 +29,8 @@ public enum CatalogDialogKind
     PurgeConfirmation,
     SchemaName,
     DetachConfirmation,
-    ConvertConfirmation
+    ConvertConfirmation,
+    SchemaNamingStyle
 }
 
 public enum TrackerCreationMode
@@ -69,6 +70,7 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
     private Schema? _schemaBeingEdited;
     private Schema? _pendingSchema;
     private int _pendingSchemaEntityCount;
+    private NamingStyleOption _selectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.AsWritten);
     private readonly ProjectManagementService _projectService;
     private readonly TrackerManagementService _trackerService;
     private readonly CatalogNameValidationService _nameValidation;
@@ -205,6 +207,9 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsPurgeConfirmation));
                 OnPropertyChanged(nameof(IsDetachConfirmation));
                 OnPropertyChanged(nameof(IsConvertConfirmation));
+                OnPropertyChanged(nameof(IsNamingStyleDialog));
+                OnPropertyChanged(nameof(ShowsNamingStyle));
+                OnPropertyChanged(nameof(ShowsSave));
             }
         }
     }
@@ -296,6 +301,21 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
     public bool IsNameDialog => DialogKind is CatalogDialogKind.ProjectName or CatalogDialogKind.TrackerName
         or CatalogDialogKind.SchemaName;
     public bool IsTrackerCreation => DialogKind == CatalogDialogKind.TrackerCreation;
+    public bool IsNamingStyleDialog => DialogKind == CatalogDialogKind.SchemaNamingStyle;
+
+    /// <summary>Whether the dialog asks for a schema's naming style: when it is created, or changed later.</summary>
+    public bool ShowsNamingStyle => IsNamingStyleDialog ||
+                                    DialogKind == CatalogDialogKind.SchemaName && _schemaBeingEdited is null;
+
+    public bool ShowsSave => IsNameDialog || IsNamingStyleDialog;
+
+    public IReadOnlyList<NamingStyleOption> NamingStyleOptions => NamingStyleOption.All;
+
+    public NamingStyleOption SelectedNamingStyle
+    {
+        get => _selectedNamingStyle;
+        set => SetField(ref _selectedNamingStyle, value ?? NamingStyleOption.For(EntityNamingStyle.AsWritten));
+    }
     public bool IsRecycleBin => DialogKind == CatalogDialogKind.RecycleBin;
     public bool IsRecycleConfirmation => DialogKind == CatalogDialogKind.RecycleConfirmation;
     public bool IsPurgeConfirmation => DialogKind == CatalogDialogKind.PurgeConfirmation;
@@ -324,6 +344,7 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
         CatalogDialogKind.ProjectName => IsRename ? "Rename project" : "Create project",
         CatalogDialogKind.TrackerName => "Rename tracker",
         CatalogDialogKind.SchemaName => IsRename ? "Rename schema" : "Create schema",
+        CatalogDialogKind.SchemaNamingStyle => "Naming style",
         CatalogDialogKind.TrackerCreation => "Create tracker",
         CatalogDialogKind.RecycleBin => _targetProject is null ? "Recycle bins" : $"Recycle bin — {_targetProject.Name}",
         CatalogDialogKind.RecycleConfirmation => _pendingProject is not null ? "Recycle project?"
@@ -403,6 +424,16 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
         _name = schema.Name;
         OnPropertyChanged(nameof(Name));
         DialogKind = CatalogDialogKind.SchemaName;
+        NotifyDialogChanged();
+    }
+
+    /// <summary>Opens the dialog that changes how the names of entities <paramref name="schema"/> gains are spelled.</summary>
+    public void OpenSchemaNamingStyle(Schema schema)
+    {
+        ResetDialog();
+        _schemaBeingEdited = schema;
+        SelectedNamingStyle = NamingStyleOption.For(schema.NamingStyle);
+        DialogKind = CatalogDialogKind.SchemaNamingStyle;
         NotifyDialogChanged();
     }
 
@@ -535,6 +566,18 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (DialogKind == CatalogDialogKind.SchemaNamingStyle && _schemaService is not null &&
+            _schemaBeingEdited is { } styled)
+        {
+            await RunAsync(async () =>
+            {
+                await _schemaService.SetNamingStyleAsync(styled.Id, SelectedNamingStyle.Style);
+                Close();
+                SchemasChanged?.Invoke(this, new SchemaCatalogChangedEventArgs(styled.ProjectId, null));
+            });
+            return;
+        }
+
         if (DialogKind == CatalogDialogKind.SchemaName && _schemaService is not null)
         {
             ProjectId projectId = _schemaBeingEdited?.ProjectId ?? _targetProject?.Id ??
@@ -551,7 +594,7 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
             {
                 SchemaId? created = null;
                 if (_schemaBeingEdited is null)
-                    created = (await _schemaService.CreateAsync(projectId, Name)).Id;
+                    created = (await _schemaService.CreateAsync(projectId, Name, SelectedNamingStyle.Style)).Id;
                 else
                     await _schemaService.RenameAsync(_schemaBeingEdited.Id, Name);
                 Close();
@@ -894,6 +937,7 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
         _name = string.Empty;
         _typedConfirmation = string.Empty;
         _creationMode = TrackerCreationMode.Blank;
+        _selectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.AsWritten);
         ErrorMessage = null;
         OperationMessage = null;
         PurgeImpact = null;
@@ -907,10 +951,12 @@ public sealed class CatalogManagementViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SchemaPreview));
         OnPropertyChanged(nameof(ConversionLines));
         OnPropertyChanged(nameof(CanPermanentlyDelete));
+        OnPropertyChanged(nameof(SelectedNamingStyle));
     }
 
     private void NotifyDialogChanged()
     {
+        OnPropertyChanged(nameof(ShowsNamingStyle));
         OnPropertyChanged(nameof(DialogTitle));
         OnPropertyChanged(nameof(ShowsRecycledProjects));
         OnPropertyChanged(nameof(ShowsRecycledSchemas));

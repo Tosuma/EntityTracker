@@ -102,6 +102,8 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
 
     public void RenameSchema(Schema schema) => _catalog.OpenRenameSchema(schema);
 
+    public void ChangeNamingStyle(Schema schema) => _catalog.OpenSchemaNamingStyle(schema);
+
     public void RecycleSchema(Schema schema) => _catalog.RequestRecycle(schema);
 
     public void DiscardChanges() => Editor?.DiscardChanges();

@@ -261,9 +261,15 @@ Overview after the normal unsaved-work confirmation.
 
 Open the **Schemas** tab of a Project to see the Project's schemas. A schema lists which
 entities exist and how they depend on each other, with an optional group for each. It holds no
-progress: statuses, notes and developers belong to the Trackers. **Create schema** names a new one
-and opens it; a card's **…** menu renames it or moves it to the Project's recycle bin, where it can
-be restored or permanently deleted.
+progress: statuses, notes and developers belong to the Trackers. **Create schema** names a new one,
+asks for its naming style and opens it; a card's **…** menu renames it, changes its naming style or
+moves it to the Project's recycle bin, where it can be restored or permanently deleted.
+
+A schema's **naming style** — As written, PascalCase, camelCase, snake_case, SCREAMING_SNAKE_CASE or
+kebab-case — spells the names of entities the schema gains, so a new entity typed as "Order line" is
+saved as `order_line` in a snake_case schema; the entity dialog shows "Saved as ‹name›" when the
+style changes what you typed. A dependency typed in another spelling finds the entity it means.
+Changing the style never renames existing entities.
 
 ![Schemas page with a card per schema](images/light/project-schemas.png)
 

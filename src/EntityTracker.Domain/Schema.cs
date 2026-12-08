@@ -13,7 +13,8 @@ public sealed class Schema
         DateTimeOffset createdAtUtc,
         DateTimeOffset updatedAtUtc,
         CatalogLifecycleState lifecycleState = CatalogLifecycleState.Active,
-        DateTimeOffset? recycledAtUtc = null)
+        DateTimeOffset? recycledAtUtc = null,
+        EntityNamingStyle namingStyle = EntityNamingStyle.AsWritten)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(projectId);
@@ -25,6 +26,9 @@ public sealed class Schema
         Project.EnsureLifecycle(lifecycleState, recycledAtUtc);
         LifecycleState = lifecycleState;
         RecycledAtUtc = recycledAtUtc;
+        if (!Enum.IsDefined(namingStyle))
+            throw new ArgumentOutOfRangeException(nameof(namingStyle));
+        NamingStyle = namingStyle;
     }
 
     public SchemaId Id { get; }
@@ -40,4 +44,7 @@ public sealed class Schema
     public CatalogLifecycleState LifecycleState { get; }
 
     public DateTimeOffset? RecycledAtUtc { get; }
+
+    /// <summary>How the names of entities the schema gains are spelled.</summary>
+    public EntityNamingStyle NamingStyle { get; }
 }
