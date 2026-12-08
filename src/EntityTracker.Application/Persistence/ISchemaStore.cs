@@ -22,6 +22,9 @@ public interface ISchemaStore
 
     Task CreateAsync(Schema schema, CancellationToken cancellationToken = default);
 
+    /// <summary>Creates a schema with its first entities and dependencies in a single transaction.</summary>
+    Task CreateAsync(Schema schema, SchemaChangeSet content, CancellationToken cancellationToken = default);
+
     Task RenameAsync(SchemaId schemaId, string name, CancellationToken cancellationToken = default);
 
     Task SetNamingStyleAsync(

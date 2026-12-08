@@ -24,6 +24,7 @@ internal static class ScreenshotManifest
         "schema-graph.png",
         "schema-entity-edit.png",
         "schema-push.png",
+        "schema-import-review.png",
         "project-git-repository.png",
         "project-sync-progress.png",
         "project-sync-action-needed.png",

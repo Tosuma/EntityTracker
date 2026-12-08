@@ -159,6 +159,12 @@ internal static class ScreenshotServiceProviderFactory
         services.AddSingleton<EntityTracker.Application.Schemas.SchemaEditingService>();
         services.AddSingleton<EntityTracker.Application.Schemas.SchemaTrackerService>();
         services.AddSingleton<EntityTracker.Application.Schemas.SchemaConversionService>();
+        services.AddSingleton<EntityTracker.Application.Schemas.ISchemaImportFileReader,
+            EntityTracker.Infrastructure.Schemas.SchemaImportFileReader>();
+        services.AddSingleton<EntityTracker.Application.Schemas.SchemaImportService>();
+        services.AddSingleton<ScreenshotSchemaImportFiles>();
+        services.AddSingleton<ISchemaImportFilePicker>(static provider =>
+            provider.GetRequiredService<ScreenshotSchemaImportFiles>());
         services.AddSingleton<CatalogNameValidationService>();
         services.AddSingleton<PortfolioQueryService>();
         services.AddSingleton<ProjectEntityComparisonQueryService>();
@@ -173,6 +179,19 @@ internal static class ScreenshotServiceProviderFactory
             ValidateOnBuild = true,
             ValidateScopes = true
         });
+    }
+}
+
+/// <summary>Opens no file dialog: returns the file the generator put in place, once.</summary>
+internal sealed class ScreenshotSchemaImportFiles : ISchemaImportFilePicker
+{
+    public string? NextPath { get; set; }
+
+    public string? SelectFile(IReadOnlyList<string> patterns)
+    {
+        string? path = NextPath;
+        NextPath = null;
+        return path;
     }
 }
 

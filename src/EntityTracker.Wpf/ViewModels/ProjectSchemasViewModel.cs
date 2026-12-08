@@ -39,8 +39,19 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
 
     public ProjectSchemasViewModel(Project project, SchemaManagementService management,
         SchemaEditingService editing, CatalogManagementViewModel catalog, NotificationCenter? notifications = null,
-        Func<string, bool>? confirmDiscard = null, ILogger? logger = null, SchemaTrackerService? trackers = null)
+        Func<string, bool>? confirmDiscard = null, ILogger? logger = null, SchemaTrackerService? trackers = null,
+        SchemaImportViewModel? import = null)
     {
+        Import = import;
+        if (import is not null)
+        {
+            import.Imported += OnImported;
+            import.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SchemaImportViewModel.IsOpen)) OnPropertyChanged(nameof(IsDialogOpen));
+            };
+        }
+
         _trackers = trackers;
         _logger = logger ?? NullLogger.Instance;
         _confirmDiscard = confirmDiscard;
@@ -54,6 +65,9 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
         CreateSchemaCommand = new RelayCommand(() => _catalog.OpenCreateSchema(Project));
         OpenSchemaCommand = new AsyncCommand<SchemaCard>(card => OpenAsync(card.Schema.Id), card => card is not null);
         BackToListCommand = new RelayCommand(BackToList);
+        ImportSchemaCommand = new AsyncCommand(() => Import!.StartNewAsync(Project), () => CanImport);
+        ImportIntoSchemaCommand = new AsyncCommand(
+            () => Editor is { } editor ? Import!.StartAsync(editor.Schema) : Task.CompletedTask, () => CanImport);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -83,8 +97,13 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
 
     public bool IsEditing => Editor is not null;
 
-    /// <summary>Whether a dialog of the open schema is open: its entity dialog or the push review.</summary>
-    public bool IsDialogOpen => Editor?.IsDialogOpen == true;
+    /// <summary>Whether a dialog of the page is open: the import, or the open schema's entity dialog or push review.</summary>
+    public bool IsDialogOpen => Import?.IsOpen == true || Editor?.IsDialogOpen == true;
+
+    /// <summary>Imports a file into a schema or as a new one; null where importing isn't offered.</summary>
+    public SchemaImportViewModel? Import { get; }
+
+    public bool CanImport => Import is not null;
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -99,6 +118,8 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
     public ICommand CreateSchemaCommand { get; }
     public ICommand OpenSchemaCommand { get; }
     public ICommand BackToListCommand { get; }
+    public ICommand ImportSchemaCommand { get; }
+    public ICommand ImportIntoSchemaCommand { get; }
 
     public void RenameSchema(Schema schema) => _catalog.OpenRenameSchema(schema);
 
@@ -155,6 +176,13 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
     }
 
     public void CloseEditor() => Editor = null;
+
+    /// <summary>After an import the schema it went into is opened, or read again when it is open.</summary>
+    private async void OnImported(object? sender, SchemaId schemaId)
+    {
+        await RefreshAsync();
+        await OpenAsync(schemaId);
+    }
 
     /// <summary>Goes back to the list, asking first when the open entity has unsaved changes.</summary>
     public void BackToList()

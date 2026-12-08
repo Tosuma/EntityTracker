@@ -171,6 +171,12 @@ Likely domain concepts include:
 - schema link: a Tracker made from a schema links each of its entities to a schema entity by ID, and
   keeps a baseline, the schema as it was when last pushed; a push is a three-way comparison of the
   schema, the baseline and the Tracker (`SchemaPushPlanner`)
+- schema naming style: how the names a schema gains are spelled (`EntityNamingStyles`); existing
+  names are never respelled
+- schema import: a CSV or Excel file planned against a schema as a set of changes, each decided Apply
+  or Skip before one transaction applies them (`SchemaImportPlanner`, `SchemaImportService`); the file
+  is read in Infrastructure (`SchemaImportFileReader`), and names match in any spelling
+  (`EntityNameMatching.LooseKey`)
 - status transition
 - entity lifecycle state
 

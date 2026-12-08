@@ -160,6 +160,10 @@ public partial class App : System.Windows.Application
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaManagementService>();
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaEditingService>();
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaTrackerService>();
+            services.AddSingleton<EntityTracker.Application.Schemas.ISchemaImportFileReader,
+                EntityTracker.Infrastructure.Schemas.SchemaImportFileReader>();
+            services.AddSingleton<EntityTracker.Application.Schemas.SchemaImportService>();
+            services.AddSingleton<ISchemaImportFilePicker, SchemaImportFilePicker>();
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaConversionService>();
             services.AddSingleton<CatalogNameValidationService>();
             services.AddSingleton<PortfolioQueryService>();

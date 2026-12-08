@@ -173,6 +173,8 @@ internal sealed class ReadmeScreenshotGenerator
             await schemaEditor.Push!.OpenReviewAsync();
             await renderer.CaptureAsync("schema-push.png", settleMilliseconds: 500);
             schemaEditor.Push.CancelReviewCommand.Execute(null);
+            await CaptureSchemaImportAsync(provider, shell.SchemasPage, workspace.RootDirectory, renderer,
+                cancellationToken);
             shell.SchemasPage.CloseEditor();
             TrackerManagementService schemaTrackers = provider.GetRequiredService<TrackerManagementService>();
             await schemaTrackers.RecycleAsync(schemaTracker, cancellationToken);
@@ -963,6 +965,42 @@ internal sealed class ReadmeScreenshotGenerator
         await editing.SaveEntityAsync(schemaId,
             new SchemaEntityEdit(null, "Refund", "Payments", ["Payment"]), cancellationToken);
         return tracker.Id;
+    }
+
+    /// <summary>
+    /// A full import into the open schema, part decided: a removed entity, changed dependencies, a new
+    /// entity, and names the file spells differently among the unchanged ones. Cancelled afterwards.
+    /// </summary>
+    private static async Task CaptureSchemaImportAsync(IServiceProvider provider, ProjectSchemasViewModel page,
+        string rootDirectory, WpfScreenshotRenderer renderer, CancellationToken cancellationToken)
+    {
+        string path = Path.Combine(rootDirectory, "order-platform.csv");
+        await File.WriteAllTextAsync(path, """
+            Entity,Depends on
+            Country,
+            Currency,
+            Customer,Country
+            Address,Country
+            Product,Currency
+            Price Book,Product; Currency
+            Order,Customer; Address; Product
+            OrderLine,Order; Product; Price Book
+            Invoice,Order; Customer; Address
+            Payment,Invoice
+            Shipment,Order; Address
+            """, cancellationToken);
+        provider.GetRequiredService<ScreenshotSchemaImportFiles>().NextPath = path;
+        SchemaImportViewModel import = page.Import!;
+        await import.StartAsync(page.Editor!.Schema, cancellationToken);
+        import.IsFullMode = true;
+        import.ContinueCommand.Execute(null);
+        await WaitUntilAsync(() => import.IsReviewStep, "The schema import review did not open.", cancellationToken);
+        import.Sections.Single(section => section.Title == "New entities").ApplyAllCommand.Execute(null);
+        import.Sections.Single(section => section.Title == "Changed dependencies").Changes.First().IsApplied = true;
+        await renderer.CaptureAsync("schema-import-review.png", settleMilliseconds: 500);
+        import.CancelCommand.Execute(null);
+        import.CancelCommand.Execute(null);
+        File.Delete(path);
     }
 
     private static async Task WaitUntilAsync(
