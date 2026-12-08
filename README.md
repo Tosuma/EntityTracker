@@ -64,6 +64,9 @@ EntityTracker keeps those concerns separate:
 3. Update development status as work progresses; renames keep progress, history, and dependencies.
 4. Share a Project report to communicate delivery trends.
 
+Open **Help** in the sidebar for Getting started, Trackers, Schemas, Reports and exports,
+Recycle bin, and Git sync. Each topic includes instructions and relevant shortcuts.
+
 ## Screenshots
 
 <!-- Generated with scripts/Generate-ReadmeScreenshots.ps1. See docs/DEVELOPMENT.md. -->

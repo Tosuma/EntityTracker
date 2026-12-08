@@ -843,28 +843,36 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
-    public void HelpTopicRowsSizeToTheirOwnContent()
+    public void HelpOffersAnArticleForEachTopicAndStartsWithGettingStarted()
     {
         XDocument help = LoadWpfXaml("Views", "HelpView.xaml");
-        XElement FindCard(string title) => help.Descendants()
-            .Single(element => element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == title)
-            .Ancestors().First(element => element.Name.LocalName == "Border");
+        XElement topicList = help.Descendants().Single(element => element.Name.LocalName == "ListBox");
+        Assert.Equal("Help topics", (string?)topicList.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{StaticResource NavigationListItemStyle}", (string?)topicList.Attribute("ItemContainerStyle"));
+        Assert.Equal("0", (string?)topicList.Attribute("SelectedIndex"));
 
-        XElement reports = FindCard("Reports");
-        XElement recycle = FindCard("Recycle, Restore, and Permanently delete");
-        XElement navigation = FindCard("Portfolio, Project, and Tracker");
-
-        XElement grid = Assert.IsType<XElement>(reports.Parent);
-        Assert.Equal("Grid", grid.Name.LocalName);
-        Assert.Same(grid, navigation.Parent);
-        Assert.Same(grid, recycle.Parent);
-        Assert.Equal("0", (string?)navigation.Attribute("Grid.Row") ?? "0");
-        Assert.Equal("1", (string?)reports.Attribute("Grid.Row"));
-        Assert.Equal("1", (string?)recycle.Attribute("Grid.Row"));
+        XElement[] items = topicList.Elements().ToArray();
         Assert.Equal(
-            new[] { "Auto", "Auto" },
-            grid.Elements(grid.Name.Namespace + "Grid.RowDefinitions").Single()
-                .Elements().Select(row => (string?)row.Attribute("Height")));
+            new[] { "Getting started", "Trackers", "Schemas", "Reports and exports", "Recycle bin", "Git sync" },
+            items.Select(item => (string?)item.Attribute("Content")));
+
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement[] articles = help.Descendants().Where(element => element.Name.LocalName == "DataTemplate").ToArray();
+        Assert.Equal(items.Length, articles.Length);
+        Assert.Equal(
+            articles.Select(article => $"{{StaticResource {(string?)article.Attribute(xaml + "Key")}}}"),
+            items.Select(item => (string?)item.Attribute("Tag")));
+        Assert.All(articles, article =>
+        {
+            Assert.Equal("ScrollViewer", Assert.Single(article.Elements()).Name.LocalName);
+            Assert.Contains(article.Descendants(), heading =>
+                (string?)heading.Attribute("Style") == "{StaticResource HelpTopicHeadingStyle}" &&
+                (string?)heading.Attribute("Text") == "{Binding}");
+        });
+
+        XElement reader = help.Descendants().Single(element => element.Name.LocalName == "ContentControl");
+        Assert.Equal("{Binding SelectedValue, ElementName=HelpTopicList}", (string?)reader.Attribute("ContentTemplate"));
+        Assert.Equal("{Binding SelectedItem.Content, ElementName=HelpTopicList}", (string?)reader.Attribute("Content"));
     }
 
     [Fact]
@@ -883,15 +891,15 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == "PageHeader" && (string?)element.Attribute("Title") == "Help");
         Assert.DoesNotContain("PostgreSQL", helpText, StringComparison.Ordinal);
         Assert.DoesNotContain("Copy SQL", helpText, StringComparison.Ordinal);
-        // A Tracker no longer imports CSV files; only Projects (from Git) and schemas (from a file) are imported.
-        string[] importPoints = help.Descendants()
-            .Select(static element => (string?)element.Attribute("Text") ?? string.Empty)
-            .Where(static text => text.Contains("import", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        Assert.Contains(importPoints, static text => text.Contains("Import schema…", StringComparison.Ordinal));
-        Assert.All(importPoints, static text => Assert.True(
-            text.Contains("Import project", StringComparison.Ordinal) ||
-            text.Contains("Import schema…", StringComparison.Ordinal), text));
+        // A Tracker no longer imports CSV files. The file instructions belong to Schemas.
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement schemaTopic = help.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "SchemasTopic");
+        Assert.Contains("Import schema…", schemaTopic.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Import project", helpText, StringComparison.Ordinal);
+        XElement fileInstructions = Assert.Single(help.Descendants(), element =>
+            ((string?)element.Attribute("Text"))?.Contains("CSV", StringComparison.Ordinal) == true);
+        Assert.Contains(schemaTopic, fileInstructions.Ancestors());
     }
 
     [Fact]

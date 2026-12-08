@@ -4,5 +4,13 @@ namespace EntityTracker.Wpf.Views;
 
 public partial class HelpView : UserControl
 {
-    public HelpView() => InitializeComponent();
+    public HelpView()
+    {
+        InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+                HelpTopicList.SelectedIndex = 0;
+        };
+    }
 }
