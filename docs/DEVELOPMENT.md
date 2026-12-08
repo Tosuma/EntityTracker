@@ -36,7 +36,7 @@ Claude Code finds no skills.
 dotnet build EntityTracker.slnx --no-restore
 ```
 
-For the same configuration used by packaging and the planned CI workflow:
+For the same configuration used by CI:
 
 ```powershell
 dotnet build EntityTracker.slnx --configuration Release --no-restore
@@ -86,17 +86,9 @@ every push to `main` or an `app-vX.Y.Z` tag. A newer run for the same pull reque
 still in progress. The workflow uses a Windows runner and the SDK selected by `global.json`; it
 does not require a database, SharePoint access, organization credentials, or repository secrets.
 
-Successful pushes to `main` or an app release tag also run:
-
-```powershell
-.\scripts\Publish-Windows.ps1 -Configuration Release
-```
-
-The resulting `artifacts\EntityTracker-win-x64.zip` is uploaded to that workflow run as the
-`EntityTracker-windows-x64-self-contained` artifact and retained for 14 days. Pull requests never
-run the packaging job, so it appears as skipped on a pull-request run. Merging to `main` starts a
-separate push run where packaging is enabled. GitHub Releases and external deployment targets are
-not part of this workflow.
+For all three triggers, the workflow runs **Build and test** on Windows and **Build in Docker as
+the installer does** on Linux. For a standalone ZIP, follow
+[Create a self-contained Windows package](#create-a-self-contained-windows-package).
 
 ## Release an installed-app update
 
@@ -133,7 +125,8 @@ release); they stay as they are.
 
 ### Publish the release
 
-1. Merge the update to `main`. Wait for its Windows CI build, tests, and package job to pass.
+1. Merge the update to `main`. Wait for **Build and test** and **Build in Docker as the installer
+   does** to pass.
 2. In your development checkout, update `main` and run the release script. Choose `Major`, `Minor`,
    or `Patch`, and write the release message that will be stored in the annotated Git tag:
 
@@ -143,14 +136,14 @@ release); they stay as they are.
    .\scripts\New-AppRelease.ps1 -Bump Minor -Message "Release message" -MainCiPassed
    ```
 
-   `-MainCiPassed` confirms that you checked the **main push** run on GitHub, including the package
-   job. The script requires a clean local `main` matching `origin/main`; it reads the latest release
-   tag from `origin`, creates the next tag, and pushes only that tag. The first tag is always
+   `-MainCiPassed` confirms that both jobs passed on the **main push** run on GitHub. The script
+   requires a clean local `main` matching `origin/main`. It reads the latest release tag from
+   `origin`, creates the next tag, and pushes only that tag. The first tag is always
    `app-v1.0.0`. Later tags increment the selected component and reset lower components. If a push
    fails, the script leaves the local tag in place and prints a command to retry after you inspect
    the failure. Never move or reuse a pushed release tag.
 
-3. Confirm the tag's CI run passes. The tag becomes visible to installed apps as soon as it is
+3. Confirm both jobs pass on the tag's CI run. The tag becomes visible to installed apps as soon as it is
    pushed, so only push a verified release. Protecting `main` with required pull requests does not
    prevent a separate tag push; a tag ruleset can restrict who may create `app-v*` tags.
 
@@ -262,8 +255,8 @@ When CI fails, inspect the first failed step:
 - **Build** — inspect compiler, analyzer, and WPF XAML diagnostics.
 - **Test** — reproduce with the Release test command above; tests must not depend on local data,
   SharePoint, credentials, or execution order.
-- **Publish Windows package** — run the publishing command locally and inspect its output.
-- **Upload Windows package** — confirm the publishing script created the expected ZIP path.
+- **Build in Docker as the installer does** — inspect the failing container step and the published
+  files it expects under `artifacts/publish/win-x64`.
 
 ## Run the WPF application
 

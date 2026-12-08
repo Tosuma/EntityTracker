@@ -654,7 +654,8 @@ metadata, and column filtering with status-order sorting. The
 completed Project developers, dated assignments, responsibility search, and local `Assign me`.
 The independent
 [CI-01 engineering milestone](docs/milestones/engineering/ci_01_continuous_integration.md) defines
-CI validation for pull requests, pushes to `main`, and app release tags; successful pushes are packaged.
+CI runs the Windows build and tests and checks the Docker installer build for pull requests, pushes
+to `main`, and app release tags.
 The live badge above reports the current `main` build status.
 
 The [GS-01–GS-05 Git-sync roadmap](docs/milestones/git-sync/00_README.md) now includes portable
