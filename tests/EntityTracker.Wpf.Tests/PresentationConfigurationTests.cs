@@ -843,6 +843,31 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void HelpTopicRowsSizeToTheirOwnContent()
+    {
+        XDocument help = LoadWpfXaml("Views", "HelpView.xaml");
+        XElement FindCard(string title) => help.Descendants()
+            .Single(element => element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == title)
+            .Ancestors().First(element => element.Name.LocalName == "Border");
+
+        XElement reports = FindCard("Reports");
+        XElement recycle = FindCard("Recycle, Restore, and Permanently delete");
+        XElement navigation = FindCard("Portfolio, Project, and Tracker");
+
+        XElement grid = Assert.IsType<XElement>(reports.Parent);
+        Assert.Equal("Grid", grid.Name.LocalName);
+        Assert.Same(grid, navigation.Parent);
+        Assert.Same(grid, recycle.Parent);
+        Assert.Equal("0", (string?)navigation.Attribute("Grid.Row") ?? "0");
+        Assert.Equal("1", (string?)reports.Attribute("Grid.Row"));
+        Assert.Equal("1", (string?)recycle.Attribute("Grid.Row"));
+        Assert.Equal(
+            new[] { "Auto", "Auto" },
+            grid.Elements(grid.Name.Namespace + "Grid.RowDefinitions").Single()
+                .Elements().Select(row => (string?)row.Attribute("Height")));
+    }
+
+    [Fact]
     public void LegacySchemaSynchronization_IsGone_AndHelpOnlyImportsProjectsAndSchemas()
     {
         string mainWindow = LoadWpfXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);

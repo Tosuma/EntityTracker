@@ -190,6 +190,8 @@ Destructive actions require confirmation where the workflow already calls for it
   so a status-only change needs no panel; the Edit button stays the toolbar's one primary action.
 - Page headers: every page starts with `PageHeader`: a title or, for a breadcrumb, `Heading`; optional
   `Tabs` and a description; and the toolbar as its child, in a `WrapPanel` with `PageToolbarStyle`.
+- Help cards in the same row share a height. Each row sizes to its own content so a long topic
+  leaves the other rows compact.
 - Tabs: `TextTabControlStyle` and `TextTabItemStyle` put text tabs on a line across the page, with a short bar
   under the selected tab. A tab keeps the room of its bold label, so selecting one doesn't move the others.
 - Text roles: page headings use `PageHeadingTextStyle`, section headings `SectionHeadingTextStyle` (one size on
