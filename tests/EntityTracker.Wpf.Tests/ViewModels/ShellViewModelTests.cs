@@ -1910,6 +1910,139 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
+    public async Task SchemaImport_CreatesASchemaFromAFile_ThenReviewsAFullImportChangeByChange()
+    {
+        string folder = Directory.CreateTempSubdirectory("entitytracker-import-").FullName;
+        (Dispatcher dispatcher, Thread _) = StartUiThread();
+        try
+        {
+            // On a UI thread, as in the app: the open editor reloads after the import.
+            await dispatcher.InvokeAsync(async () =>
+            {
+                string first = Path.Combine(folder, "Sales model.csv");
+                await File.WriteAllTextAsync(first, "Entity,Depends on\nOrder Line,\"Order, Product\"\nOrder,Customer\n");
+                string second = Path.Combine(folder, "sales.csv");
+                await File.WriteAllTextAsync(second, "Entity,Depends on\nOrderLine,Order\nOrder,\nCustomer,\nInvoice,Order\n");
+                await using ShellHarness harness = await ShellHarness.CreateAsync();
+                string bad = Path.Combine(folder, "bad.csv");
+                await File.WriteAllTextAsync(bad, "Order,Customer\n");
+                QueuedImportFiles files = new(first, bad, second);
+                using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
+                    lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true),
+                    schemaImportFiles: files);
+                await shell.InitializeAsync();
+                Assert.True(await shell.NavigateAsync(ShellDestination.Schemas));
+                ProjectSchemasViewModel page = Assert.IsType<ProjectSchemasViewModel>(shell.SchemasPage);
+                SchemaImportViewModel import = Assert.IsType<SchemaImportViewModel>(page.Import);
+                Assert.True(page.CanImport);
+
+                // As a new schema: named after the file, in the style chosen here.
+                // The dialog opens first, with the format, and the file is chosen from it.
+                page.ImportSchemaCommand.Execute(null);
+                Assert.True(import.IsOptionsStep);
+                Assert.Equal(("No file chosen", "Choose file…", false), (import.FileText, import.ChooseFileLabel, import.CanContinue));
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasFile);
+                Assert.Equal(["*.csv", "*.xlsx"], files.Patterns);
+                Assert.Equal(("Sales model.csv", "Choose another file…"), (import.FileText, import.ChooseFileLabel));
+                Assert.True(page.IsDialogOpen);
+                Assert.True(import.IsNewSchema);
+                Assert.Equal(("Import schema", "Sales model", "Create schema"),
+                    (import.Title, import.NewSchemaName, import.ImportLabel));
+                import.SelectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.SnakeCase);
+                import.ContinueCommand.Execute(null);
+                await WaitUntilAsync(() => import.IsReviewStep);
+                SchemaImportSection added = Assert.Single(import.Sections);
+                Assert.Equal("New entities", added.Title);
+                Assert.Equal(["customer", "order", "order_line", "product"],
+                    added.Cards.Select(static card => card.Title).Order(StringComparer.Ordinal));
+                Assert.False(import.CanImport);
+                Assert.Contains("0 of 7 changes decided", import.Summary);
+                added.ApplyAllCommand.Execute(null);
+                Assert.True(import.CanImport);
+
+                // Once something is decided, Cancel asks to be pressed again; a new decision takes that back.
+                import.CancelCommand.Execute(null);
+                Assert.Equal(("Confirm cancel", true), (import.CancelLabel, import.IsOpen));
+                added.Changes.First().IsApplied = true;
+                Assert.Equal("Cancel", import.CancelLabel);
+
+                import.ImportCommand.Execute(null);
+                await WaitUntilAsync(() => page.Editor?.SchemaName == "Sales model" && page.Editor.Rows.Count == 4);
+                Assert.False(import.IsOpen);
+                SchemaEditorViewModel editor = page.Editor!;
+                Assert.Equal(EntityNamingStyle.SnakeCase, editor.Schema.NamingStyle);
+                Assert.Equal(["customer", "order", "order_line", "product"], editor.Rows.Select(static row => row.Name).Order(StringComparer.Ordinal));
+
+                // Into the schema, as a full schema: the mode must be chosen; the schema's style is used.
+                page.ImportIntoSchemaCommand.Execute(null);
+                Assert.True(import.IsOptionsStep);
+                Assert.False(import.HasFile);
+                // A file that can't be read says why, above the format, and can't be imported.
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasFileProblem);
+                Assert.Contains("one called Entity", import.FileProblem);
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.FileText == "sales.csv");
+                Assert.False(import.HasFileProblem);
+                Assert.False(import.CanContinue);
+                import.IsFullMode = true;
+                Assert.True(import.CanContinue);
+                Assert.True(import.IsExistingSchema);
+                Assert.Equal("Import into Sales model", import.Title);
+                Assert.Equal("New entities are named in the schema's style: snake_case.", import.StyleNote);
+                import.ContinueCommand.Execute(null);
+                await WaitUntilAsync(() => import.IsReviewStep);
+                Assert.Equal(["Removed entities", "Changed dependencies", "New entities"],
+                    import.Sections.Select(static section => section.Title));
+                SchemaImportUnchanged customer = Assert.Single(import.Unchanged);
+                Assert.Equal(("customer", "Customer"), (customer.Name, customer.WrittenAs));
+                Assert.Equal("Unchanged (1)", import.UnchangedHeader);
+
+                SchemaImportChangeItem Item(SchemaImportChangeKind kind, string entity, string? dependency = null) =>
+                    import.Sections.SelectMany(static section => section.Changes).Single(item =>
+                        item.Change.Kind == kind && item.Change.Entity.Name == entity &&
+                        item.Change.Dependency?.Name == dependency);
+
+                // Skipping a new entity skips the dependency on it; removing an entity removes the ones on it.
+                Item(SchemaImportChangeKind.AddEntity, "invoice").IsSkipped = true;
+                SchemaImportChangeItem invoiceOnOrder = Item(SchemaImportChangeKind.AddDependency, "invoice", "order");
+                Assert.Equal((true, true, "Skipped because invoice is skipped."),
+                    (invoiceOnOrder.IsLocked, invoiceOnOrder.IsSkipped, invoiceOnOrder.LockReason));
+                Item(SchemaImportChangeKind.RemoveEntity, "product").IsApplied = true;
+                SchemaImportChangeItem lineOnProduct = Item(SchemaImportChangeKind.RemoveDependency, "order_line", "product");
+                Assert.Equal((true, true, "Applied because product is removed."),
+                    (lineOnProduct.IsLocked, lineOnProduct.IsApplied, lineOnProduct.LockReason));
+                lineOnProduct.IsSkipped = true;
+                Assert.True(lineOnProduct.IsApplied);
+                Assert.False(import.CanImport);
+                Item(SchemaImportChangeKind.RemoveDependency, "order", "customer").IsSkipped = true;
+                Assert.True(import.CanImport);
+
+                import.ImportCommand.Execute(null);
+                await WaitUntilAsync(() => !import.IsOpen && page.Editor?.Rows.Count == 3);
+                Assert.Equal(["customer", "order", "order_line"], page.Editor!.Rows.Select(static row => row.Name).Order(StringComparer.Ordinal));
+                SchemaContent content = await harness.SchemaEditing.GetContentAsync(page.Editor.Schema.Id);
+                Dictionary<SchemaEntityId, string> names = content.Entities.ToDictionary(static e => e.Id, static e => e.Name);
+                Assert.Equal(["order>customer", "order_line>order"], content.Dependencies
+                    .Select(d => $"{names[d.DependentEntityId]}>{names[d.DependencyEntityId]}").Order(StringComparer.Ordinal));
+
+                // Closing the file dialog without a file leaves the import as it was; Cancel closes it.
+                page.ImportIntoSchemaCommand.Execute(null);
+                import.ChooseFileCommand.Execute(null);
+                Assert.Equal((true, false), (import.IsOpen, import.HasFile));
+                import.CancelCommand.Execute(null);
+                Assert.False(import.IsOpen);
+            }).Task.Unwrap();
+        }
+        finally
+        {
+            dispatcher.InvokeShutdown();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ConvertToSchema_ListsWhatHappensAndConvertsOnConfirm()
     {
         await using ShellHarness harness = await ShellHarness.CreateAsync();
@@ -2231,6 +2364,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
             harness.SchemaManagement = new SchemaManagementService(projects, new SqliteSchemaStore(database));
             harness.SchemaEditing = new SchemaEditingService(new SqliteSchemaStore(database));
             harness.SchemaTrackers = schemaTrackers;
+            harness.SchemaImport = new SchemaImportService(new SqliteSchemaStore(database),
+                new EntityTracker.Infrastructure.Schemas.SchemaImportFileReader());
             harness.ReportBuilder = new EntityTracker.Reporting.ProjectReports.ProjectReportBuilder(
                 // Local, as in the app: the report view model counts days from the local date.
                 projects, trackers, new ProgressReportingService(history, TimeZoneInfo.Local),
@@ -2247,6 +2382,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
         public SchemaEditingService SchemaEditing { get; private set; } = null!;
 
         public SchemaTrackerService SchemaTrackers { get; private set; } = null!;
+
+        public SchemaImportService SchemaImport { get; private set; } = null!;
 
         public async Task SetGroupAsync(TrackerId trackerId, string name, string group)
         {
@@ -2273,7 +2410,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
             EntityTrackerSettings initialSettings,
             IContextDiscardConfirmation confirmation,
             DependencyGraphSettingsViewModel? graphSettings = null,
-            ProjectAutoSyncService? autoSync = null) => new(
+            ProjectAutoSyncService? autoSync = null,
+            ISchemaImportFilePicker? schemaImportFiles = null) => new(
                 _projects,
                 _trackers,
                 _dashboardFactory,
@@ -2293,7 +2431,9 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 autoSync: autoSync,
                 schemaManagement: SchemaManagement,
                 schemaEditing: SchemaEditing,
-                schemaTrackers: SchemaTrackers);
+                schemaTrackers: SchemaTrackers,
+                schemaImport: schemaImportFiles is null ? null : SchemaImport,
+                schemaImportFiles: schemaImportFiles);
 
         public Task<ProjectDeveloper> CreateDeveloperAsync(string initials) =>
             _developers.CreateAsync(DefaultProject.Id, initials);
@@ -2343,6 +2483,19 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                     await Task.Delay(100);
                 }
             }
+        }
+    }
+
+    private sealed class QueuedImportFiles(params string[] paths) : ISchemaImportFilePicker
+    {
+        private readonly Queue<string> _paths = new(paths);
+
+        public IReadOnlyList<string>? Patterns { get; private set; }
+
+        public string? SelectFile(IReadOnlyList<string> patterns)
+        {
+            Patterns = patterns;
+            return _paths.Count > 0 ? _paths.Dequeue() : null;
         }
     }
 

@@ -843,7 +843,7 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
-    public void SchemaImport_IsGoneFromNavigationTheWorkspaceAndHelp()
+    public void LegacySchemaSynchronization_IsGone_AndHelpOnlyImportsProjectsAndSchemas()
     {
         string mainWindow = LoadWpfXaml("MainWindow.xaml").ToString(SaveOptions.DisableFormatting);
         string workspace = LoadWpfXaml("Views", "TrackerWorkspaceView.xaml").ToString(SaveOptions.DisableFormatting);
@@ -858,8 +858,15 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == "PageHeader" && (string?)element.Attribute("Title") == "Help");
         Assert.DoesNotContain("PostgreSQL", helpText, StringComparison.Ordinal);
         Assert.DoesNotContain("Copy SQL", helpText, StringComparison.Ordinal);
-        Assert.DoesNotContain("CSV", helpText, StringComparison.Ordinal);
-        Assert.DoesNotContain("import", helpText.Replace("Import project", ""), StringComparison.OrdinalIgnoreCase);
+        // A Tracker no longer imports CSV files; only Projects (from Git) and schemas (from a file) are imported.
+        string[] importPoints = help.Descendants()
+            .Select(static element => (string?)element.Attribute("Text") ?? string.Empty)
+            .Where(static text => text.Contains("import", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.Contains(importPoints, static text => text.Contains("Import schema…", StringComparison.Ordinal));
+        Assert.All(importPoints, static text => Assert.True(
+            text.Contains("Import project", StringComparison.Ordinal) ||
+            text.Contains("Import schema…", StringComparison.Ordinal), text));
     }
 
     [Fact]
@@ -2084,6 +2091,64 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void SchemaImport_IsOfferedOnTheListAndInTheEditor_AndReviewedInALargeDialog()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument page = LoadWpfXaml("Views", "ProjectSchemasView.xaml");
+        XElement Named(string name) => Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(x + "Name") == name);
+
+        // Import comes before Create schema and New entity, as the secondary choice.
+        XElement importSchema = Named("ImportSchemaButton");
+        Assert.Equal(("Import schema…", "{StaticResource SecondaryButtonStyle}", "CreateSchemaButton"),
+            ((string?)importSchema.Attribute("Content"), (string?)importSchema.Attribute("Style"),
+                (string?)importSchema.ElementsAfterSelf().First().Attribute(x + "Name")));
+        XElement importInto = Named("ImportIntoSchemaButton");
+        Assert.Equal(("{Binding DataContext.ImportIntoSchemaCommand, ElementName=SchemasRoot}", "NewSchemaEntityButton"),
+            ((string?)importInto.Attribute("Command"), (string?)importInto.ElementsAfterSelf().First().Attribute(x + "Name")));
+
+        // The dialog sits over the page and its other dialogs, except the entity dialog it never opens with.
+        XElement dialog = Named("SchemaImportDialog");
+        Assert.Equal(("95", "Large", "{Binding Import}", "{Binding CancelCommand}"),
+            ((string?)dialog.Attribute("Panel.ZIndex"), (string?)dialog.Attribute("Size"),
+                (string?)dialog.Attribute("DataContext"), (string?)dialog.Attribute("CancelCommand")));
+        Assert.Equal("SchemasRoot", (string?)dialog.Parent!.Attribute(x + "Name"));
+        // Its first step says what the file must look like, with an example, before a file is chosen.
+        XElement options = Named("SchemaImportOptions");
+        XElement[] steps = options.Elements().ToArray();
+        Assert.True(Array.IndexOf(steps, Named("SchemaImportExample")) <
+                    Array.IndexOf(steps, Named("SchemaImportChooseFileButton").Parent!));
+        Assert.Equal(["Entity", "Depends on"], Named("SchemaImportExample").Descendants()
+            .Where(static element => (string?)element.Attribute("Grid.Row") == "0")
+            .Select(static element => (string?)element.Attribute("Text")));
+        Assert.Equal("{Binding ChooseFileCommand}", (string?)Named("SchemaImportChooseFileButton").Attribute("Command"));
+        Assert.Equal("{Binding FileProblem}", (string?)Named("SchemaImportFileProblem").Attribute("Text"));
+        Assert.Equal("{Binding IsFullMode, Mode=TwoWay}", (string?)Named("SchemaImportFullOption").Attribute("IsChecked"));
+        Assert.Equal("{Binding IsPartialMode, Mode=TwoWay}", (string?)Named("SchemaImportPartialOption").Attribute("IsChecked"));
+        Assert.Equal("{Binding ImportLabel}", (string?)Named("SchemaImportButton").Attribute("Content"));
+        Assert.Equal("{Binding CancelLabel}", (string?)Named("SchemaImportCancelButton").Attribute("AutomationProperties.Name"));
+
+        // Every change is an Apply/Skip pair in a review card; each section can be decided at once.
+        XElement sections = Named("SchemaImportSections");
+        string[] choices = sections.Descendants().Where(static element => element.Name.LocalName == "RadioButton")
+            .Select(static element => (string?)element.Attribute("IsChecked") ?? string.Empty).ToArray();
+        Assert.Equal(["{Binding IsApplied, Mode=TwoWay}", "{Binding IsSkipped, Mode=TwoWay}"], choices);
+        Assert.All(sections.Descendants().Where(static element => element.Name.LocalName == "RadioButton"),
+            static choice => Assert.Equal("{StaticResource ReviewChoiceStyle}", (string?)choice.Attribute("Style")));
+        Assert.Contains(sections.Descendants(), static element =>
+            (string?)element.Attribute("Style") == "{StaticResource ReviewItemCardStyle}");
+        Assert.Equal(["{Binding ApplyAllCommand}", "{Binding SkipAllCommand}"], sections.Descendants()
+            .Where(static element => element.Name.LocalName == "Button")
+            .Select(static element => (string?)element.Attribute("Command")));
+
+        // Unchanged entities are folded away.
+        XElement unchanged = Named("SchemaImportUnchanged");
+        Assert.Equal("Expander", unchanged.Name.LocalName);
+        Assert.Null(unchanged.Attribute("IsExpanded"));
+        Assert.DoesNotMatch("#[0-9A-Fa-f]{6}", dialog.ToString(SaveOptions.DisableFormatting));
+    }
+
+    [Fact]
     public void Schemas_AreReachedFromTheProjectTabsAndEditedThroughDetailsAndADialog()
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -2246,7 +2311,7 @@ public sealed class PresentationConfigurationTests
     [Theory]
     [InlineData("CatalogModalView.xaml", 1)]
     [InlineData("ProjectDevelopersView.xaml", 3)]
-    [InlineData("ProjectSchemasView.xaml", 2)]
+    [InlineData("ProjectSchemasView.xaml", 3)]
     [InlineData("TrackerWorkspaceView.xaml", 5)]
     public void EveryInAppDialogIsAModalDialog(string view, int dialogs)
     {

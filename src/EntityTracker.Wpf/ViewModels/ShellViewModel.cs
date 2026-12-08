@@ -107,8 +107,12 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         SchemaManagementService? schemaManagement = null,
         SchemaEditingService? schemaEditing = null,
         SchemaTrackerService? schemaTrackers = null,
-        InAppDialogs? dialogs = null)
+        InAppDialogs? dialogs = null,
+        SchemaImportService? schemaImport = null,
+        ISchemaImportFilePicker? schemaImportFiles = null)
     {
+        _schemaImport = schemaImport;
+        _schemaImportFiles = schemaImportFiles;
         Dialogs = dialogs ?? new InAppDialogs();
         Dialogs.PropertyChanged += OnModalSourceChanged;
         _schemaManagement = schemaManagement;
@@ -391,6 +395,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
     private readonly SchemaManagementService? _schemaManagement;
     private readonly SchemaEditingService? _schemaEditing;
     private readonly SchemaTrackerService? _schemaTrackers;
+    private readonly SchemaImportService? _schemaImport;
+    private readonly ISchemaImportFilePicker? _schemaImportFiles;
     private ProjectSchemasViewModel? _schemasPage;
 
     public ProjectDevelopersViewModel? Developers
@@ -1245,7 +1251,10 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
             SchemasPage = SelectedProject is null || _schemaManagement is null || _schemaEditing is null
                 ? null
                 : new ProjectSchemasViewModel(SelectedProject, _schemaManagement, _schemaEditing, Catalog,
-                    Notifications, _discardConfirmation.ConfirmDiscard, _logger, _schemaTrackers);
+                    Notifications, _discardConfirmation.ConfirmDiscard, _logger, _schemaTrackers,
+                    _schemaImport is not null && _schemaImportFiles is not null
+                        ? new SchemaImportViewModel(_schemaImport, _schemaImportFiles, Notifications, _logger)
+                        : null);
         SelectedDestination = destination;
         if (CurrentWorkspace is not null && IsTrackerDestination(destination))
         {

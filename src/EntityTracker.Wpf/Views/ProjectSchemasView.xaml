@@ -21,6 +21,10 @@
             <controls:PageHeader Title="{Binding ProjectName}"
                                  Description="A schema lists which entities exist in this project and how they depend on each other. It holds no progress: trackers keep their own statuses, notes and developers.">
                 <WrapPanel Style="{StaticResource PageToolbarStyle}">
+                    <Button x:Name="ImportSchemaButton" Margin="0,0,8,0" Command="{Binding ImportSchemaCommand}"
+                            Content="Import schema…" ToolTip="Make a schema from a CSV or Excel file"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding CanImport, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="CreateSchemaButton" Command="{Binding CreateSchemaCommand}" Content="Create schema"
                             Style="{StaticResource PrimaryButtonStyle}" />
                 </WrapPanel>
@@ -137,6 +141,11 @@
                     <Button x:Name="FitSchemaGraphButton" Margin="0,0,8,0" Command="{Binding Graph.FitToViewCommand}"
                             Content="Fit to view" Style="{StaticResource SecondaryButtonStyle}"
                             Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Button x:Name="ImportIntoSchemaButton" Margin="0,0,8,0"
+                            Command="{Binding DataContext.ImportIntoSchemaCommand, ElementName=SchemasRoot}"
+                            Content="Import…" ToolTip="Add or change this schema's entities from a CSV or Excel file"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding DataContext.CanImport, ElementName=SchemasRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="NewSchemaEntityButton" Command="{Binding NewEntityCommand}" Content="New entity"
                             ToolTip="Add an entity to this schema"
                             Style="{StaticResource PrimaryButtonStyle}" />
@@ -508,5 +517,267 @@
                 </DockPanel>
             </controls:ModalDialog>
         </Grid>
+
+        <!-- Import from a file: first how (Full or Partial, or a new schema's name and style), then a review
+             where every change is decided. Nothing is applied until Import; Cancel asks twice once anything
+             is decided. -->
+        <controls:ModalDialog x:Name="SchemaImportDialog" Panel.ZIndex="95" Size="Large" ScrollsBody="False"
+                              DataContext="{Binding Import}" Title="{Binding Title}" Description="{Binding Description}"
+                              IsOpen="{Binding IsOpen, FallbackValue=False}"
+                              CancelCommand="{Binding CancelCommand}">
+            <controls:ModalDialog.Footer>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320"
+                               Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding CancelWarning}"
+                               Visibility="{Binding IsConfirmingCancel, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Button x:Name="SchemaImportContinueButton" Margin="0,0,8,0" Command="{Binding ContinueCommand}"
+                            Content="Review changes" Style="{StaticResource PrimaryButtonStyle}"
+                            Visibility="{Binding IsOptionsStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Button x:Name="SchemaImportBackButton" Margin="0,0,8,0" Command="{Binding BackCommand}" Content="Back"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding IsReviewStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Button x:Name="SchemaImportButton" Margin="0,0,8,0" Command="{Binding ImportCommand}"
+                            Content="{Binding ImportLabel}" Style="{StaticResource PrimaryButtonStyle}"
+                            Visibility="{Binding IsReviewStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <!-- Both labels share one cell, so the button keeps its width when it asks to confirm. -->
+                    <Button x:Name="SchemaImportCancelButton" Command="{Binding CancelCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            AutomationProperties.Name="{Binding CancelLabel}">
+                        <Grid>
+                            <TextBlock Text="Confirm cancel" Visibility="Hidden" />
+                            <TextBlock HorizontalAlignment="Center" Text="{Binding CancelLabel}" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </controls:ModalDialog.Footer>
+            <Grid>
+                <!-- The file's format and the file, then how to import it. -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsOptionsStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="SchemaImportOptions" Margin="0,0,16,0">
+                        <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="The file" />
+                        <TextBlock x:Name="SchemaImportFormat" TextWrapping="Wrap"
+                                   Text="A CSV file (comma, semicolon or tab separated) or an Excel workbook (.xlsx; only its first worksheet is read). The first row names the columns, and each following row is an entity:" />
+                        <!-- An example, laid out as the file is. -->
+                        <Border x:Name="SchemaImportExample" Margin="0,10,0,10" HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1" CornerRadius="4"
+                                Background="{DynamicResource Brush.Surface.Card}"
+                                AutomationProperties.Name="Example file: Entity, Depends on. Customer depends on Country. Order depends on Customer and Product. Order line depends on Order and Product. Product depends on nothing.">
+                            <Grid Margin="12,8,12,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="140" />
+                                    <ColumnDefinition Width="Auto" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,24,4" FontWeight="SemiBold" Text="Entity" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,0,0,4" FontWeight="SemiBold" Text="Depends on" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,2,24,2" Text="Customer" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,2,0,2" Text="Country" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,2,24,2" Text="Order" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,2,0,2" Text="Customer; Product" />
+                                <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,2,24,2" Text="Order line" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,2,0,2" Text="Order, Product" />
+                                <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,2,24,2" Text="Product" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,2,0,2" Text="" />
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="SchemaImportFormatRules" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}">
+                            <Run Text="• Entity is required; a column called Name also works." /><LineBreak />
+                            <Run Text="• Depends on is optional. Separate several names with ; , | or line breaks, or give an entity one row per dependency. An empty cell means it depends on nothing; without the column, entities keep what they depend on." /><LineBreak />
+                            <Run Text="• Column names may be written in any case or style. Other columns, such as Group, are ignored." /><LineBreak />
+                            <Run Text="• Names match the schema's entities however they are written: customer_order, CustomerOrder and Customer order are the same entity." />
+                        </TextBlock>
+                        <Border Margin="0,12,0,0" Style="{StaticResource ErrorMessageStyle}"
+                                Visibility="{Binding HasFileProblem, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock x:Name="SchemaImportFileProblem" AutomationProperties.LiveSetting="Assertive"
+                                       Text="{Binding FileProblem}" TextWrapping="Wrap" />
+                        </Border>
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <Button x:Name="SchemaImportChooseFileButton" Command="{Binding ChooseFileCommand}"
+                                    Content="{Binding ChooseFileLabel}" Style="{StaticResource SecondaryButtonStyle}" />
+                            <TextBlock x:Name="SchemaImportFileName" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Text="{Binding FileText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,20,0,0" Visibility="{Binding IsExistingSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="What the file is" />
+                            <RadioButton x:Name="SchemaImportFullOption" GroupName="SchemaImportMode"
+                                         IsChecked="{Binding IsFullMode, Mode=TwoWay}"
+                                         AutomationProperties.HelpText="The schema's entities that aren't in the file are offered for removal.">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Full schema" />
+                                    <Run Text="— the file is the whole schema. Entities it doesn't name are offered for removal." />
+                                </TextBlock>
+                            </RadioButton>
+                            <RadioButton x:Name="SchemaImportPartialOption" Margin="0,8,0,0" GroupName="SchemaImportMode"
+                                         IsChecked="{Binding IsPartialMode, Mode=TwoWay}"
+                                         AutomationProperties.HelpText="Only the entities the file names are added or changed.">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Partial update" />
+                                    <Run Text="— adds and changes only the entities the file names; nothing else is touched." />
+                                </TextBlock>
+                            </RadioButton>
+                            <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       Text="{Binding StyleNote}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,20,0,0" Visibility="{Binding IsNewSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Label x:Name="SchemaImportNameLabel" Padding="0,0,0,4" Content="Schema name" />
+                            <TextBox x:Name="SchemaImportNameBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportNameLabel}"
+                                     controls:Placeholder.Text="Name of the new schema"
+                                     Text="{Binding NewSchemaName, UpdateSourceTrigger=PropertyChanged}" />
+                            <Label x:Name="SchemaImportStyleLabel" Margin="0,12,0,0" Padding="0,0,0,4" Content="Naming style" />
+                            <ComboBox x:Name="SchemaImportStyleBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportStyleLabel}"
+                                      ItemsSource="{Binding NamingStyleOptions}" DisplayMemberPath="Label"
+                                      SelectedItem="{Binding SelectedNamingStyle}" />
+                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       Text="{Binding SelectedNamingStyle.Example}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- The review. -->
+                <DockPanel x:Name="SchemaImportReview"
+                           Visibility="{Binding IsReviewStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock x:Name="SchemaImportSummary" DockPanel.Dock="Top" Margin="0,0,0,10"
+                               Style="{StaticResource ReviewSummaryTextStyle}" Text="{Binding Summary}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Border Margin="0,12,0,0" DockPanel.Dock="Bottom" Style="{StaticResource ErrorMessageStyle}"
+                            Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock AutomationProperties.LiveSetting="Assertive" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                    </Border>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  CanContentScroll="False">
+                        <!-- Room for the scroll bar, which overlays the content. -->
+                        <StackPanel Margin="0,0,16,0">
+                            <!-- Problems in the file stop the import. -->
+                            <ItemsControl x:Name="SchemaImportProblems" ItemsSource="{Binding Problems}"
+                                          Visibility="{Binding HasProblems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,8" Style="{StaticResource ErrorMessageStyle}">
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- A name that matches several entities is chosen first. -->
+                            <StackPanel Visibility="{Binding HasAmbiguities, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Margin="0,0,0,6" Style="{StaticResource SectionHeadingTextStyle}" Text="Matching names"
+                                           AutomationProperties.HeadingLevel="Level3" />
+                                <ItemsControl x:Name="SchemaImportAmbiguities" ItemsSource="{Binding Ambiguities}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ReviewItemCardStyle}">
+                                                <StackPanel>
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                    <TextBlock Style="{StaticResource ReviewSentenceTextStyle}" Text="{Binding Sentence}" />
+                                                    <ItemsControl ItemsSource="{Binding Options}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <RadioButton Style="{StaticResource ReviewChoiceStyle}" Margin="0,4,0,0"
+                                                                             GroupName="{Binding ChoiceGroup}"
+                                                                             IsChecked="{Binding IsChosen, Mode=TwoWay}"
+                                                                             AutomationProperties.Name="{Binding Label}">
+                                                                    <TextBlock Text="{Binding Label}" />
+                                                                </RadioButton>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Removed entities, changed dependencies and new entities, each with Apply all and Skip all. -->
+                            <ItemsControl x:Name="SchemaImportSections" ItemsSource="{Binding Sections}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Margin="0,0,8,0" Command="{Binding ApplyAllCommand}" Content="Apply all"
+                                                            AutomationProperties.Name="{Binding ApplyAllAutomationName}" />
+                                                    <Button Command="{Binding SkipAllCommand}" Content="Skip all"
+                                                            AutomationProperties.Name="{Binding SkipAllAutomationName}" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource SectionHeadingTextStyle}" Text="{Binding Title}"
+                                                               AutomationProperties.HeadingLevel="Level3" />
+                                                    <TextBlock Margin="0,2,0,0" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding Description}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Cards}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource ReviewItemCardStyle}">
+                                                            <StackPanel>
+                                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                                <ItemsControl ItemsSource="{Binding Changes}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <StackPanel>
+                                                                                <TextBlock Style="{StaticResource ReviewSentenceTextStyle}" Text="{Binding Sentence}" />
+                                                                                <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                                                                    <!-- Plain text, not access keys: names may contain "_". -->
+                                                                                    <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
+                                                                                                 IsEnabled="{Binding CanChoose}"
+                                                                                                 IsChecked="{Binding IsApplied, Mode=TwoWay}"
+                                                                                                 AutomationProperties.Name="{Binding ApplyAutomationName}">
+                                                                                        <TextBlock Text="Apply" />
+                                                                                    </RadioButton>
+                                                                                    <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
+                                                                                                 IsEnabled="{Binding CanChoose}"
+                                                                                                 IsChecked="{Binding IsSkipped, Mode=TwoWay}"
+                                                                                                 AutomationProperties.Name="{Binding SkipAutomationName}">
+                                                                                        <TextBlock Text="Skip" />
+                                                                                    </RadioButton>
+                                                                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                                                               Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding LockReason}"
+                                                                                               Visibility="{Binding HasLockReason, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                                </StackPanel>
+                                                                            </StackPanel>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- What stays as it is matters less, so it is folded away. -->
+                            <Expander x:Name="SchemaImportUnchanged" Header="{Binding UnchangedHeader}"
+                                      Visibility="{Binding HasUnchanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Unchanged}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="0,2,0,2" TextWrapping="Wrap">
+                                                <Run Text="{Binding Name, Mode=OneWay}" />
+                                                <Run Foreground="{DynamicResource Brush.Text.Secondary}"
+                                                     Text="{Binding WrittenAs, Mode=OneWay, StringFormat=(written as {0} in the file)}" />
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+        </controls:ModalDialog>
     </Grid>
 </UserControl>

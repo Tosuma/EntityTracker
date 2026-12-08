@@ -113,13 +113,18 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
     {
         ArgumentNullException.ThrowIfNull(schema);
         await using SqliteConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = """
+        await InsertSchemaAsync(connection, null, schema, cancellationToken);
+    }
+
+    private static async Task InsertSchemaAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        Schema schema, CancellationToken cancellationToken)
+    {
+        using SqliteCommand command = Command(connection, transaction, """
             INSERT INTO schemas (id, project_id, name, created_at_utc, updated_at_utc, recycled_at_utc,
                                  naming_style)
             SELECT $id, $projectId, $name, $created, $updated, $recycled, $namingStyle
             FROM projects WHERE id = $projectId AND recycled_at_utc IS NULL;
-            """;
+            """);
         command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(schema.Id));
         command.Parameters.AddWithValue("$projectId", SqlitePersistenceValues.Format(schema.ProjectId));
         command.Parameters.AddWithValue("$name", schema.Name);
@@ -239,56 +244,84 @@ public sealed class SqliteSchemaStore(SqliteDatabase database) : ISchemaStore
                     throw new InvalidOperationException("The schema no longer exists or is recycled.");
             }
 
-            foreach (SchemaDependency dependency in changes.RemovedDependencies)
-            {
-                using SqliteCommand command = Command(connection, transaction, """
-                    DELETE FROM schema_entity_dependencies
-                    WHERE dependent_entity_id = $dependent AND dependency_entity_id = $dependency;
-                    """);
-                AddDependency(command, dependency);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
-
-            foreach (SchemaEntityId removed in changes.RemovedEntityIds)
-            {
-                using SqliteCommand command = Command(connection, transaction,
-                    "DELETE FROM schema_entities WHERE id = $id AND schema_id = $schemaId;");
-                command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(removed));
-                command.Parameters.AddWithValue("$schemaId", id);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
-
-            foreach (SchemaEntity entity in changes.UpsertedEntities)
-            {
-                using SqliteCommand command = Command(connection, transaction, """
-                    INSERT INTO schema_entities (id, schema_id, name, group_name)
-                    VALUES ($id, $schemaId, $name, $group)
-                    ON CONFLICT (id) DO UPDATE SET name = excluded.name, group_name = excluded.group_name
-                    WHERE schema_entities.schema_id = excluded.schema_id;
-                    """);
-                command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(entity.Id));
-                command.Parameters.AddWithValue("$schemaId", id);
-                command.Parameters.AddWithValue("$name", entity.Name);
-                command.Parameters.AddWithValue("$group", entity.GroupName);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
-
-            foreach (SchemaDependency dependency in changes.AddedDependencies)
-            {
-                using SqliteCommand command = Command(connection, transaction, """
-                    INSERT OR IGNORE INTO schema_entity_dependencies (dependent_entity_id, dependency_entity_id)
-                    VALUES ($dependent, $dependency);
-                    """);
-                AddDependency(command, dependency);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
-
+            await WriteChangesAsync(connection, transaction, id, changes, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
         {
             throw new InvalidOperationException(
                 "The schema changed while it was being edited, or an entity name is already used.", exception);
+        }
+    }
+
+    public async Task CreateAsync(Schema schema, SchemaChangeSet content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.UpsertedEntities.Any(entity => entity.SchemaId != schema.Id))
+            throw new InvalidOperationException("An entity belongs to another schema.");
+        await using SqliteConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        await using SqliteTransaction transaction =
+            (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
+        await InsertSchemaAsync(connection, transaction, schema, cancellationToken);
+        try
+        {
+            await WriteChangesAsync(connection, transaction, SqlitePersistenceValues.Format(schema.Id), content,
+                cancellationToken);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            throw new InvalidOperationException("Two of the new schema's entities have the same name.", exception);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static async Task WriteChangesAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string id, SchemaChangeSet changes, CancellationToken cancellationToken)
+    {
+        foreach (SchemaDependency dependency in changes.RemovedDependencies)
+        {
+            using SqliteCommand command = Command(connection, transaction, """
+                DELETE FROM schema_entity_dependencies
+                WHERE dependent_entity_id = $dependent AND dependency_entity_id = $dependency;
+                """);
+            AddDependency(command, dependency);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (SchemaEntityId removed in changes.RemovedEntityIds)
+        {
+            using SqliteCommand command = Command(connection, transaction,
+                "DELETE FROM schema_entities WHERE id = $id AND schema_id = $schemaId;");
+            command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(removed));
+            command.Parameters.AddWithValue("$schemaId", id);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (SchemaEntity entity in changes.UpsertedEntities)
+        {
+            using SqliteCommand command = Command(connection, transaction, """
+                INSERT INTO schema_entities (id, schema_id, name, group_name)
+                VALUES ($id, $schemaId, $name, $group)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, group_name = excluded.group_name
+                WHERE schema_entities.schema_id = excluded.schema_id;
+                """);
+            command.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(entity.Id));
+            command.Parameters.AddWithValue("$schemaId", id);
+            command.Parameters.AddWithValue("$name", entity.Name);
+            command.Parameters.AddWithValue("$group", entity.GroupName);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (SchemaDependency dependency in changes.AddedDependencies)
+        {
+            using SqliteCommand command = Command(connection, transaction, """
+                INSERT OR IGNORE INTO schema_entity_dependencies (dependent_entity_id, dependency_entity_id)
+                VALUES ($dependent, $dependency);
+                """);
+            AddDependency(command, dependency);
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }
 
