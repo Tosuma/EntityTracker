@@ -245,7 +245,8 @@ Destructive actions require confirmation where the workflow already calls for it
   on a quieter line of its own, then one card per Tracker. A card lists each change with Use schema
   and Keep tracker radio buttons, neither preselected, says how many are decided, and has Use schema
   for all, Keep tracker for all and Decide later; the same choices for every Tracker sit above the
-  cards. Undecided changes are left for a later push.
+  cards. Undecided changes are left for a later push. A dependency on an entity being added or
+  linked has its own choice and says that the target must also be accepted in the same push.
 - Informational overlays use a translucent Dark Green scrim. Focused catalog-management dialogs
   use the stronger scrim semantic so background content cannot compete with the active form.
 - Missing/removal and error states use Coral with Dark Green explanatory text. Synchronization
