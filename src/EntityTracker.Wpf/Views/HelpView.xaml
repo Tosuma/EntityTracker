@@ -25,7 +25,15 @@
             <StackPanel MaxWidth="1040" HorizontalAlignment="Left">
 
                 <TextBlock Margin="0,8,0,8" Style="{StaticResource SectionHeadingTextStyle}" Text="Working in EntityTracker" />
-                <UniformGrid Columns="2">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Border Margin="0,0,6,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="Portfolio, Project, and Tracker" />
@@ -39,7 +47,7 @@
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• A Tracker that was the source of copies made by earlier versions can be turned into a schema with Convert to schema… in its card&apos;s … menu. Its copies are linked to the schema and keep their progress, and the Tracker goes to the recycle bin." />
                         </StackPanel>
                     </Border>
-                    <Border Margin="6,0,0,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
+                    <Border Grid.Column="1" Margin="6,0,0,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="Development status, Work status, and Blockers" />
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• Development status is set by you and records detailed progress." />
@@ -50,7 +58,7 @@
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• In progress and Reworking share a colour, since both mean the entity is being worked on; Blocked is coral. The dependency graph also marks each node with its status's shape." />
                         </StackPanel>
                     </Border>
-                    <Border Margin="0,0,6,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
+                    <Border Grid.Row="1" Margin="0,0,6,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="Reports" />
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• The Project report shows progress, with each figure explained in words, and every entity for the Trackers you choose." />
@@ -59,7 +67,7 @@
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• Overview's Export saves the entities as a spreadsheet, internal notes and developer names included." />
                         </StackPanel>
                     </Border>
-                    <Border Margin="6,0,0,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
+                    <Border Grid.Row="1" Grid.Column="1" Margin="6,0,0,12" Padding="16" Style="{StaticResource EntityTrackerCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="Recycle, Restore, and Permanently delete" />
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• Recycle hides a Project or Tracker while keeping it recoverable; Restore returns it." />
@@ -68,7 +76,7 @@
                             <TextBlock Style="{StaticResource HelpPointStyle}" Text="• The notice after a bulk update, or after archiving or restoring an entity, has Undo for 20 seconds. Entities changed since are left alone." />
                         </StackPanel>
                     </Border>
-                </UniformGrid>
+                </Grid>
 
                 <TextBlock Margin="0,12,0,8" Style="{StaticResource SectionHeadingTextStyle}" Text="Keyboard and the dependency graph" />
                 <UniformGrid Columns="2">
