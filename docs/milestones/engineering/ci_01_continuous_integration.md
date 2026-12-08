@@ -1,5 +1,8 @@
 # Engineering Milestone CI-01 — Continuous Integration
 
+This milestone records the original CI workflow. See the
+[development guide](../../DEVELOPMENT.md#continuous-integration) for the current jobs and triggers.
+
 ## Independence
 
 CI-01 is an engineering milestone, not a numbered product milestone. It may be implemented at any
