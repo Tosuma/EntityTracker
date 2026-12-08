@@ -17,6 +17,8 @@ public sealed record SchemaEntityEdit(
 /// <summary>
 /// Edits a schema's entities and dependencies. A schema never holds an unresolved name: a dependency on
 /// a name the schema doesn't have yet adds that entity to the schema. Dependencies may not form a cycle.
+/// A name the schema gains (a new entity, or one added through a dependency) is spelled in the schema's
+/// naming style; an existing entity keeps the name it is given.
 /// </summary>
 public sealed class SchemaEditingService(ISchemaStore store)
 {
@@ -59,6 +61,9 @@ public sealed class SchemaEditingService(ISchemaStore store)
         SchemaEntity? existing = null;
         if (edit.EntityId is { } entityId && !byId.TryGetValue(entityId, out existing))
             return SchemaEditResult.Failed("The entity is no longer in the schema.");
+        EntityNamingStyle style = content.Schema.NamingStyle;
+        if (existing is null)
+            name = EntityNamingStyles.Apply(name, style);
 
         EntitySourceKey key = EntitySourceKey.From(name);
         Dictionary<EntitySourceKey, SchemaEntity> byKey = content.Entities
@@ -78,11 +83,16 @@ public sealed class SchemaEditingService(ISchemaStore store)
             EntitySourceKey dependencyKey = EntitySourceKey.From(dependencyName);
             if (dependencyKey == key)
                 return SchemaEditResult.Failed("An entity cannot depend on itself.");
-            SchemaEntity? target = byKey.GetValueOrDefault(dependencyKey)
-                ?? created.FirstOrDefault(entity => EntitySourceKey.From(entity.Name) == dependencyKey);
+            // A name typed in another spelling finds the entity the schema's style would have saved it as.
+            string styledName = EntityNamingStyles.Apply(dependencyName, style);
+            EntitySourceKey styledKey = EntitySourceKey.From(styledName);
+            if (styledKey == key)
+                return SchemaEditResult.Failed("An entity cannot depend on itself.");
+            SchemaEntity? target = byKey.GetValueOrDefault(dependencyKey) ?? byKey.GetValueOrDefault(styledKey)
+                ?? created.FirstOrDefault(entity => EntitySourceKey.From(entity.Name) == styledKey);
             if (target is null)
             {
-                target = new SchemaEntity(SchemaEntityId.New(), schemaId, dependencyName);
+                target = new SchemaEntity(SchemaEntityId.New(), schemaId, styledName);
                 created.Add(target);
             }
 

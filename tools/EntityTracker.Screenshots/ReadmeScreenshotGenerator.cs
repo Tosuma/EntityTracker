@@ -910,7 +910,8 @@ internal sealed class ReadmeScreenshotGenerator
     {
         SchemaManagementService schemas = provider.GetRequiredService<SchemaManagementService>();
         SchemaEditingService editing = provider.GetRequiredService<SchemaEditingService>();
-        Schema orderModel = await schemas.CreateAsync(projectId, "Order platform model", cancellationToken);
+        Schema orderModel = await schemas.CreateAsync(projectId, "Order platform model",
+            cancellationToken: cancellationToken);
         (string Name, string Group, string[] Dependencies)[] entities =
         [
             ("Country", "Reference data", []),
@@ -928,7 +929,7 @@ internal sealed class ReadmeScreenshotGenerator
             await editing.SaveEntityAsync(orderModel.Id, new SchemaEntityEdit(null, name, group, dependencies),
                 cancellationToken);
 
-        Schema reporting = await schemas.CreateAsync(projectId, "Reporting model", cancellationToken);
+        Schema reporting = await schemas.CreateAsync(projectId, "Reporting model", cancellationToken: cancellationToken);
         await editing.SaveEntityAsync(reporting.Id,
             new SchemaEntityEdit(null, "Sales summary", "Reports", ["Order export", "Invoice export"]), cancellationToken);
         return orderModel.Id;

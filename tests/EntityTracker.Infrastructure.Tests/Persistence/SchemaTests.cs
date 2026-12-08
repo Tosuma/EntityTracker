@@ -5,6 +5,8 @@ using EntityTracker.Domain;
 using EntityTracker.Infrastructure.Persistence;
 using EntityTracker.Infrastructure.Snapshots;
 
+using Microsoft.Data.Sqlite;
+
 namespace EntityTracker.Infrastructure.Tests.Persistence;
 
 public sealed class SchemaTests
@@ -138,6 +140,108 @@ public sealed class SchemaTests
             await new SqliteSchemaStore(other).GetContentAsync(schema.Id));
         Assert.Equal(["Customer", "Order"], copied.Entities.Select(e => e.Name));
         Assert.Single(copied.Dependencies);
+    }
+
+    [Fact]
+    public async Task NamingStyle_SpellsTheNamesASchemaGains_AndChangingItKeepsExistingNames()
+    {
+        await using TemporarySqliteFile file = new();
+        (SqliteDatabase database, Project project) = await OpenAsync(file);
+        SchemaManagementService schemas = Management(database);
+        Schema schema = await schemas.CreateAsync(project.Id, "Model", EntityNamingStyle.SnakeCase);
+        Assert.Equal(EntityNamingStyle.SnakeCase, schema.NamingStyle);
+        SchemaEditingService editing = new(new SqliteSchemaStore(database));
+
+        SchemaEditResult order = await editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(null, "Customer order", "", ["Price List"]));
+        Assert.True(order.Succeeded);
+        Assert.Equal("customer_order", order.Entity!.Name);
+        Assert.Equal(["price_list"], order.CreatedDependencies.Select(e => e.Name));
+
+        // A name typed in another spelling finds the entity the style saved it as.
+        SchemaEditResult invoice = await editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(null, "Invoice", "", ["CustomerOrder"]));
+        Assert.True(invoice.Succeeded);
+        Assert.Empty(invoice.CreatedDependencies);
+        Assert.False((await editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(null, "Customer Order", "", []))).Succeeded);
+
+        // An existing entity keeps the name it is given.
+        Assert.True((await editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(order.Entity.Id, "Customer Order", "", ["price_list"]))).Succeeded);
+
+        await schemas.SetNamingStyleAsync(schema.Id, EntityNamingStyle.PascalCase);
+        SchemaContent content = await editing.GetContentAsync(schema.Id);
+        Assert.Equal(EntityNamingStyle.PascalCase, content.Schema.NamingStyle);
+        Assert.Equal(["Customer Order", "invoice", "price_list"], content.Entities.Select(e => e.Name));
+    }
+
+    [Fact]
+    public async Task Migration_KeepsExistingSchemasNamesAsWritten()
+    {
+        await using TemporarySqliteFile file = new();
+        (SqliteDatabase database, Project project) = await OpenAsync(file);
+        Schema schema = await Management(database).CreateAsync(project.Id, "Model");
+        // As before version 30: no naming style.
+        await using (SqliteConnection connection = await database.OpenConnectionAsync(CancellationToken.None))
+        await using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.CommandText = "ALTER TABLE schemas DROP COLUMN naming_style; PRAGMA user_version = 29;";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        SqliteDatabase upgraded = new(file.DatabasePath);
+        await upgraded.InitializeAsync();
+
+        Schema migrated = Assert.IsType<Schema>(await new SqliteSchemaStore(upgraded).GetAsync(schema.Id));
+        Assert.Equal(EntityNamingStyle.AsWritten, migrated.NamingStyle);
+        await Assert.ThrowsAsync<SqliteException>(async () =>
+        {
+            await using SqliteConnection connection = await upgraded.OpenConnectionAsync(CancellationToken.None);
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "UPDATE schemas SET naming_style = 'Shouting';";
+            await command.ExecuteNonQueryAsync();
+        });
+    }
+
+    [Fact]
+    public async Task NamingStyle_IsPartOfTheProjectSnapshotFromFormat14()
+    {
+        await using TemporarySqliteFile file = new();
+        (SqliteDatabase database, Project project) = await OpenAsync(file);
+        Schema schema = await Management(database).CreateAsync(project.Id, "Model", EntityNamingStyle.KebabCase);
+        ProjectSnapshot persisted = Assert.IsType<ProjectSnapshot>(
+            (await new SqliteProjectSnapshotStore(database).ReadAsync(project.Id)).Snapshot);
+        Assert.Equal("KebabCase", Assert.Single(persisted.Schemas!).NamingStyle);
+
+        ProjectSnapshotJsonCodec codec = new();
+        ProjectSnapshotPackage package = codec.Encode(persisted);
+        string path = $".entitytracker/schemas/{schema.Id.Value:D}/schema.json";
+        Assert.Contains("\"namingStyle\": \"KebabCase\"", System.Text.Encoding.UTF8.GetString(package.Files[path]));
+        ProjectSnapshot decoded = codec.Decode(package.Files);
+        Assert.Equal("KebabCase", Assert.Single(decoded.Schemas!).NamingStyle);
+
+        // Format 13 has no naming style: it is left out, and reads back as As written.
+        ProjectSnapshot older = persisted with
+        {
+            FormatVersion = 13,
+            Schemas = [Assert.Single(persisted.Schemas!) with { NamingStyle = SnapshotSchema.DefaultNamingStyle }]
+        };
+        ProjectSnapshotPackage olderPackage = codec.Encode(older);
+        Assert.DoesNotContain("namingStyle", System.Text.Encoding.UTF8.GetString(olderPackage.Files[path]));
+        Assert.Equal("AsWritten", Assert.Single(codec.Decode(olderPackage.Files).Schemas!).NamingStyle);
+        Assert.Throws<InvalidDataException>(() => ProjectSnapshotValidator.Validate(persisted with { FormatVersion = 13 }));
+        Assert.Throws<InvalidDataException>(() => ProjectSnapshotValidator.Validate(persisted with
+        {
+            Schemas = [Assert.Single(persisted.Schemas!) with { NamingStyle = "kebabcase" }]
+        }));
+
+        await using TemporarySqliteFile otherFile = new();
+        SqliteDatabase other = new(otherFile.DatabasePath) { StartNewDatabaseWithoutProjects = true };
+        await other.InitializeAsync();
+        await new SqliteProjectSnapshotStore(other).ApplyAsync(decoded, 0);
+        Assert.Equal(EntityNamingStyle.KebabCase,
+            Assert.IsType<Schema>(await new SqliteSchemaStore(other).GetAsync(schema.Id)).NamingStyle);
     }
 
     private static SchemaManagementService Management(SqliteDatabase database) =>

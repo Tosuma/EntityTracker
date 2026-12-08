@@ -7,7 +7,7 @@ namespace EntityTracker.Infrastructure.Persistence;
 
 public sealed class SqliteDatabase
 {
-    internal const int CurrentSchemaVersion = 29;
+    internal const int CurrentSchemaVersion = 30;
 
     private const string InitialSchemaSql = """
         CREATE TABLE tracked_entities
@@ -1049,6 +1049,11 @@ public sealed class SqliteDatabase
             if (schemaVersion < 29)
                 await SqliteDependencyHistory.MigrateAsync(connection, transaction,
                     TimeProvider.GetUtcNow().ToUniversalTime(), cancellationToken);
+
+            // Version 30: each schema's naming style; existing schemas keep their names as written.
+            if (schemaVersion < 30 &&
+                !await ColumnExistsAsync(connection, transaction, "schemas", "naming_style", cancellationToken))
+                await ExecuteAsync(connection, transaction, SqliteSchemaMigration.NamingStyleSql, cancellationToken);
 
             if (newDatabase && StartNewDatabaseWithoutProjects)
             {

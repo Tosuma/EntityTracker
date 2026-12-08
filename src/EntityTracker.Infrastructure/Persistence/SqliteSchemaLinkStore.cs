@@ -125,11 +125,13 @@ public sealed class SqliteSchemaLinkStore(SqliteDatabase database) : ISchemaLink
             {
                 Schema schema = content.Schema;
                 using (SqliteCommand insert = Command(connection, transaction, """
-                           INSERT INTO schemas (id, project_id, name, created_at_utc, updated_at_utc, recycled_at_utc)
-                           SELECT $id, $projectId, $name, $created, $updated, NULL
+                           INSERT INTO schemas (id, project_id, name, created_at_utc, updated_at_utc, recycled_at_utc,
+                                                naming_style)
+                           SELECT $id, $projectId, $name, $created, $updated, NULL, $namingStyle
                            FROM projects WHERE id = $projectId AND recycled_at_utc IS NULL;
                            """))
                 {
+                    insert.Parameters.AddWithValue("$namingStyle", schema.NamingStyle.ToString());
                     insert.Parameters.AddWithValue("$id", SqlitePersistenceValues.Format(schema.Id));
                     insert.Parameters.AddWithValue("$projectId", SqlitePersistenceValues.Format(schema.ProjectId));
                     insert.Parameters.AddWithValue("$name", schema.Name);

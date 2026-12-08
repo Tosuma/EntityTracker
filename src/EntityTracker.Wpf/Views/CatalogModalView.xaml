@@ -10,7 +10,7 @@
             <StackPanel Orientation="Horizontal">
                     <!-- Commit first, then Cancel; the recycle bin only lists items, so it is closed instead. -->
                     <Button Margin="0,0,8,0" Command="{Binding SubmitNameCommand}" Content="Save" Style="{StaticResource PrimaryButtonStyle}"
-                            Visibility="{Binding IsNameDialog, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Visibility="{Binding ShowsSave, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="CreateTrackerButton" Margin="0,0,8,0" Command="{Binding PrepareTrackerCommand}" Content="Create tracker"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Visibility="{Binding IsTrackerCreation, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -40,11 +40,40 @@
         </controls:ModalDialog.Footer>
                     <StackPanel>
                         <Grid>
+                            <StackPanel>
                             <StackPanel Visibility="{Binding IsNameDialog, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Label x:Name="CatalogNameLabel" Content="Name" />
                                 <TextBox x:Name="CatalogNameTextBox" AutomationProperties.LabeledBy="{Binding ElementName=CatalogNameLabel}"
                                          controls:Placeholder.Text="Name"
                                          Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+
+                            <!-- A schema's naming style: chosen when it is created, and changed from its "…" menu. It
+                                 spells the names the schema gains; existing names never change. -->
+                            <StackPanel x:Name="SchemaNamingStylePanel"
+                                        Visibility="{Binding ShowsNamingStyle, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Margin" Value="0" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNameDialog}" Value="True">
+                                                <Setter Property="Margin" Value="0,16,0,0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Label x:Name="NamingStyleLabel" Content="Naming style" />
+                                <ComboBox x:Name="NamingStyleComboBox" HorizontalAlignment="Stretch"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=NamingStyleLabel}"
+                                          ItemsSource="{Binding NamingStyleOptions}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding SelectedNamingStyle}" />
+                                <TextBlock x:Name="NamingStyleExample" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           Text="{Binding SelectedNamingStyle.Example}" />
+                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                                           Text="New entities take this style. Existing names are never changed." />
+                            </StackPanel>
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding IsTrackerCreation, Converter={StaticResource BooleanToVisibilityConverter}}">

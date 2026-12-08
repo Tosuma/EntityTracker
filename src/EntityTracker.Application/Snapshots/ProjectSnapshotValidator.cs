@@ -277,6 +277,11 @@ public static class ProjectSnapshotValidator
                 throw new InvalidDataException("The snapshot has invalid or duplicate schemas.");
             ValidateCatalog(schema.Name, schema.LifecycleState,
                 schema.CreatedAtUtc, schema.UpdatedAtUtc, schema.RecycledAtUtc);
+            if (!Enum.TryParse(schema.NamingStyle, ignoreCase: false, out EntityNamingStyle style) ||
+                !Enum.IsDefined(style) || style.ToString() != schema.NamingStyle ||
+                snapshot.FormatVersion < ProjectSnapshot.FirstNamingStyleFormatVersion &&
+                style != EntityNamingStyle.AsWritten)
+                throw new InvalidDataException("The snapshot has a schema with an invalid naming style.");
             HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
             HashSet<Guid> entityIds = schema.Entities.Where(static e => e is not null).Select(static e => e.Id).ToHashSet();
             foreach (SnapshotSchemaEntity entity in schema.Entities)

@@ -24,6 +24,11 @@ public interface ISchemaStore
 
     Task RenameAsync(SchemaId schemaId, string name, CancellationToken cancellationToken = default);
 
+    Task SetNamingStyleAsync(
+        SchemaId schemaId,
+        EntityNamingStyle namingStyle,
+        CancellationToken cancellationToken = default);
+
     Task SetLifecycleAsync(
         SchemaId schemaId,
         CatalogLifecycleState lifecycleState,

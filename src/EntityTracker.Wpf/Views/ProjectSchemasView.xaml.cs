@@ -78,6 +78,11 @@ public partial class ProjectSchemasView : UserControl
         if ((sender as FrameworkElement)?.DataContext is SchemaCard card) Page?.RenameSchema(card.Schema);
     }
 
+    private void OnSchemaNamingStyle(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SchemaCard card) Page?.ChangeNamingStyle(card.Schema);
+    }
+
     private void OnRecycleSchema(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is SchemaCard card) Page?.RecycleSchema(card.Schema);

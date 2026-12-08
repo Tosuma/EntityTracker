@@ -57,6 +57,12 @@ public partial class CatalogModalView : UserControl
             return;
         }
 
+        if (viewModel.DialogKind == CatalogDialogKind.SchemaNamingStyle)
+        {
+            NamingStyleComboBox.Focus();
+            return;
+        }
+
         TextBox? textBox = viewModel.DialogKind switch
         {
             CatalogDialogKind.ProjectName or CatalogDialogKind.TrackerName => CatalogNameTextBox,

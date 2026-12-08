@@ -118,6 +118,28 @@ public sealed class SchemaMergeTests
         Assert.Null(Assert.Single(result.Snapshot.Trackers).SchemaLink);
     }
 
+    [Fact]
+    public void NamingStyle_ChangedOnOneSideIsKept_AndDifferentChangesConflict()
+    {
+        ProjectSnapshot basis = Snapshot(Entity(Order, "Order", ""));
+        ProjectSnapshot local = WithStyle(basis, "SnakeCase");
+
+        ProjectMergeResult result = new ProjectSnapshotMerger().Merge(basis, local, basis);
+
+        Assert.Empty(result.Conflicts);
+        Assert.Equal("SnakeCase", Assert.Single(result.Snapshot.Schemas!).NamingStyle);
+
+        result = new ProjectSnapshotMerger().Merge(basis, local, WithStyle(basis, "PascalCase"));
+
+        ProjectMergeConflict conflict = Assert.Single(result.Conflicts);
+        Assert.EndsWith("/NamingStyle", conflict.Path);
+    }
+
+    private static ProjectSnapshot WithStyle(ProjectSnapshot snapshot, string style) => snapshot with
+    {
+        Schemas = [Assert.Single(snapshot.Schemas!) with { NamingStyle = style }]
+    };
+
     private static SnapshotEntity TrackerEntity(Guid id, Guid trackerId, string name) => new(
         id, trackerId, name, "NotStarted", "", "Active", null, "", "", Time, Time, Time, []);
 

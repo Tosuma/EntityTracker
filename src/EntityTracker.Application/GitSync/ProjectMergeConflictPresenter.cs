@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using EntityTracker.Application.Snapshots;
 using EntityTracker.Application.Diagnostics;
+using EntityTracker.Application.Schemas;
+using EntityTracker.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace EntityTracker.Application.GitSync;
@@ -245,6 +247,8 @@ internal sealed class ProjectMergeConflictPresenter(
                 CultureInfo.InvariantCulture);
         if (property is "DevelopmentStatus" or "LifecycleState" or
             "Kind" or "Action" or "Mode") return Humanize(value);
+        if (property == "NamingStyle" && Enum.TryParse(value, out EntityNamingStyle style) && Enum.IsDefined(style))
+            return EntityNamingStyles.DisplayName(style);
         return value;
     }
 

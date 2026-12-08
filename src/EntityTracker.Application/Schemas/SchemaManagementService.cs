@@ -39,13 +39,27 @@ public sealed class SchemaManagementService(
     public async Task<Schema> CreateAsync(
         ProjectId projectId,
         string name,
+        EntityNamingStyle namingStyle = EntityNamingStyle.AsWritten,
         CancellationToken cancellationToken = default)
     {
         await RequireActiveProjectAsync(projectId, cancellationToken);
         DateTimeOffset now = _timeProvider.GetUtcNow().ToUniversalTime();
-        Schema schema = new(SchemaId.New(), projectId, name, now, now);
+        Schema schema = new(SchemaId.New(), projectId, name, now, now, namingStyle: namingStyle);
         await store.CreateAsync(schema, cancellationToken);
         return schema;
+    }
+
+    /// <summary>Changes how the names of entities the schema gains are spelled. Existing names stay.</summary>
+    public async Task SetNamingStyleAsync(
+        SchemaId schemaId,
+        EntityNamingStyle namingStyle,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(namingStyle))
+            throw new ArgumentOutOfRangeException(nameof(namingStyle));
+        Schema schema = await RequireSchemaAsync(schemaId, cancellationToken);
+        if (schema.NamingStyle == namingStyle) return;
+        await store.SetNamingStyleAsync(schemaId, namingStyle, cancellationToken);
     }
 
     public async Task RenameAsync(SchemaId schemaId, string name, CancellationToken cancellationToken = default)

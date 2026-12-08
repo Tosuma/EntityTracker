@@ -407,6 +407,11 @@ A Tracker's dependency history is only ever added to, so a merge keeps every ent
 once, in time order.
 
 `ProjectSnapshotJsonCodec` writes them; `ProjectSnapshot.CurrentFormatVersion` is the format.
+- **Format 14:** adds a schema's naming style (`namingStyle` in `schema.json`: `AsWritten`,
+  `PascalCase`, `CamelCase`, `SnakeCase`, `ScreamingSnakeCase` or `KebabCase`). Older formats have
+  none and read as `AsWritten`; a merge treats it as one field. An older app refuses the unknown
+  property, so a format 14 Project needs this version or later. The SQLite schema is version 30
+  (`schemas.naming_style`, `AsWritten` for existing schemas).
 - **Format 13:** adds a Tracker's dependency history: `trackers/<id>/dependency-history/<id>.json`, one
   file per entry. Each entry is a dependency added or removed, an entity's lifecycle state (active,
   archived or placeholder) or an entity leaving the Tracker, at a UTC time, marked as a baseline when

@@ -30,8 +30,13 @@ public sealed record ProjectSnapshot(
     /// Format 13 adds a Tracker's dependency history (trackers/&lt;id&gt;/dependency-history/&lt;eventId&gt;.json),
     /// which the ready vs waiting chart is worked out from; older apps would drop it, so they must not
     /// read a format 13 Project.
+    /// Format 14 adds a schema's naming style (namingStyle in schema.json); older apps refuse the unknown
+    /// property.
     /// </summary>
-    public const int CurrentFormatVersion = 13;
+    public const int CurrentFormatVersion = 14;
+
+    /// <summary>The first format that may hold a schema's naming style.</summary>
+    public const int FirstNamingStyleFormatVersion = 14;
 
     /// <summary>The first format that may hold a Tracker's dependency history.</summary>
     public const int FirstDependencyHistoryFormatVersion = 13;
@@ -65,7 +70,13 @@ public sealed record ProjectSnapshot(
 public sealed record SnapshotSchema(
     Guid Id, Guid ProjectId, string Name, string LifecycleState,
     DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, DateTimeOffset? RecycledAtUtc,
-    IReadOnlyList<SnapshotSchemaEntity> Entities);
+    IReadOnlyList<SnapshotSchemaEntity> Entities,
+    // Format 14 and later: an EntityNamingStyle name. Older formats keep names as written.
+    string NamingStyle = SnapshotSchema.DefaultNamingStyle)
+{
+    /// <summary>The naming style of a schema from before format 14.</summary>
+    public const string DefaultNamingStyle = "AsWritten";
+}
 
 /// <summary>A schema entity: its name, group and the IDs of the schema entities it depends on.</summary>
 public sealed record SnapshotSchemaEntity(
