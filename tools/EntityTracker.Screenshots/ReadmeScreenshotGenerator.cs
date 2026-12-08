@@ -968,7 +968,8 @@ internal sealed class ReadmeScreenshotGenerator
     }
 
     /// <summary>
-    /// A full import into the open schema, part decided: a removed entity, changed dependencies, a new
+    /// The import's first step, with the file's format, a file chosen and Full schema picked; then the
+    /// review of that full import into the open schema, part decided: a removed entity, changed dependencies, a new
     /// entity, and names the file spells differently among the unchanged ones. Cancelled afterwards.
     /// </summary>
     private static async Task CaptureSchemaImportAsync(IServiceProvider provider, ProjectSchemasViewModel page,
@@ -991,8 +992,11 @@ internal sealed class ReadmeScreenshotGenerator
             """, cancellationToken);
         provider.GetRequiredService<ScreenshotSchemaImportFiles>().NextPath = path;
         SchemaImportViewModel import = page.Import!;
-        await import.StartAsync(page.Editor!.Schema, cancellationToken);
+        import.Start(page.Editor!.Schema);
+        import.ChooseFileCommand.Execute(null);
+        await WaitUntilAsync(() => import.HasFile, "The schema import file was not read.", cancellationToken);
         import.IsFullMode = true;
+        await renderer.CaptureAsync("schema-import-file.png", settleMilliseconds: 500);
         import.ContinueCommand.Execute(null);
         await WaitUntilAsync(() => import.IsReviewStep, "The schema import review did not open.", cancellationToken);
         import.Sections.Single(section => section.Title == "New entities").ApplyAllCommand.Execute(null);

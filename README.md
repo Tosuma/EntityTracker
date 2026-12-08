@@ -296,9 +296,9 @@ first, and removes those dependencies with it.
 
 ### Import a schema from a CSV or Excel file
 
-**Import schema…** on the Schemas page makes a new schema from a file: choose the file, then the
-schema's name (the file's name to start with) and naming style. **Import…** in an open schema brings a
-file into it, as one of two kinds:
+**Import schema…** on the Schemas page makes a new schema from a file, with a name (the file's name
+to start with) and naming style. **Import…** in an open schema brings a file into it, as one of two
+kinds:
 
 - **Full schema**: the file is the whole schema, so the schema's entities the file doesn't name are
   offered for removal.
@@ -306,7 +306,8 @@ file into it, as one of two kinds:
 
 The file is a `.csv` (comma, semicolon or tab separated) or the first worksheet of an `.xlsx`. Its
 first row names the columns: **Entity** (or Name) and, optionally, **Depends on** (or Dependencies),
-in any spelling; other columns, such as a group, are ignored. A Depends on cell may list several
+in any spelling; other columns, such as a group, are ignored. The import dialog opens with this
+description and an example before you choose the file, and a file it can't read says why there. A Depends on cell may list several
 names, separated by semicolons, commas, bars or line breaks, and an entity may take several rows, so
 a list of one dependency per row works too. Without a Depends on column, entities keep what they
 depend on. A name in the file finds the schema's entity in any spelling — `customer_order`,
@@ -322,6 +323,8 @@ dependencies on it. A name that matches more than one entity asks which one it m
 problem, such as an entity depending on itself or a dependency loop, can't be imported until it is
 fixed. **Cancel** discards the import, and asks to be pressed again once you have decided anything.
 An import is refused, and changes nothing, if the schema changed after the review.
+
+![The import's first step: the file's format, the chosen file and how to import it](images/light/schema-import-file.png)
 
 ![Reviewing a full import change by change](images/light/schema-import-review.png)
 

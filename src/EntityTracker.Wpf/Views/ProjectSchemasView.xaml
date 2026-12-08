@@ -551,45 +551,95 @@
                 </StackPanel>
             </controls:ModalDialog.Footer>
             <Grid>
-                <!-- How to import. -->
-                <StackPanel x:Name="SchemaImportOptions"
-                            Visibility="{Binding IsOptionsStep, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <StackPanel Visibility="{Binding IsExistingSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="What the file is" />
-                        <RadioButton x:Name="SchemaImportFullOption" GroupName="SchemaImportMode"
-                                     IsChecked="{Binding IsFullMode, Mode=TwoWay}"
-                                     AutomationProperties.HelpText="The schema's entities that aren't in the file are offered for removal.">
-                            <TextBlock TextWrapping="Wrap">
-                                <Run FontWeight="SemiBold" Text="Full schema" />
-                                <Run Text="— the file is the whole schema. Entities it doesn't name are offered for removal." />
-                            </TextBlock>
-                        </RadioButton>
-                        <RadioButton x:Name="SchemaImportPartialOption" Margin="0,8,0,0" GroupName="SchemaImportMode"
-                                     IsChecked="{Binding IsPartialMode, Mode=TwoWay}"
-                                     AutomationProperties.HelpText="Only the entities the file names are added or changed.">
-                            <TextBlock TextWrapping="Wrap">
-                                <Run FontWeight="SemiBold" Text="Partial update" />
-                                <Run Text="— adds and changes only the entities the file names; nothing else is touched." />
-                            </TextBlock>
-                        </RadioButton>
-                        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                   Text="{Binding StyleNote}" />
+                <!-- The file's format and the file, then how to import it. -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsOptionsStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="SchemaImportOptions" Margin="0,0,16,0">
+                        <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="The file" />
+                        <TextBlock x:Name="SchemaImportFormat" TextWrapping="Wrap"
+                                   Text="A CSV file (comma, semicolon or tab separated) or an Excel workbook (.xlsx; only its first worksheet is read). The first row names the columns, and each following row is an entity:" />
+                        <!-- An example, laid out as the file is. -->
+                        <Border x:Name="SchemaImportExample" Margin="0,10,0,10" HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1" CornerRadius="4"
+                                Background="{DynamicResource Brush.Surface.Card}"
+                                AutomationProperties.Name="Example file: Entity, Depends on. Customer depends on Country. Order depends on Customer and Product. Order line depends on Order and Product. Product depends on nothing.">
+                            <Grid Margin="12,8,12,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="140" />
+                                    <ColumnDefinition Width="Auto" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,24,4" FontWeight="SemiBold" Text="Entity" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,0,0,4" FontWeight="SemiBold" Text="Depends on" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,2,24,2" Text="Customer" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,2,0,2" Text="Country" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,2,24,2" Text="Order" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,2,0,2" Text="Customer; Product" />
+                                <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,2,24,2" Text="Order line" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,2,0,2" Text="Order, Product" />
+                                <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,2,24,2" Text="Product" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,2,0,2" Text="" />
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="SchemaImportFormatRules" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}">
+                            <Run Text="• Entity is required; a column called Name also works." /><LineBreak />
+                            <Run Text="• Depends on is optional. Separate several names with ; , | or line breaks, or give an entity one row per dependency. An empty cell means it depends on nothing; without the column, entities keep what they depend on." /><LineBreak />
+                            <Run Text="• Column names may be written in any case or style. Other columns, such as Group, are ignored." /><LineBreak />
+                            <Run Text="• Names match the schema's entities however they are written: customer_order, CustomerOrder and Customer order are the same entity." />
+                        </TextBlock>
+                        <Border Margin="0,12,0,0" Style="{StaticResource ErrorMessageStyle}"
+                                Visibility="{Binding HasFileProblem, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock x:Name="SchemaImportFileProblem" AutomationProperties.LiveSetting="Assertive"
+                                       Text="{Binding FileProblem}" TextWrapping="Wrap" />
+                        </Border>
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <Button x:Name="SchemaImportChooseFileButton" Command="{Binding ChooseFileCommand}"
+                                    Content="{Binding ChooseFileLabel}" Style="{StaticResource SecondaryButtonStyle}" />
+                            <TextBlock x:Name="SchemaImportFileName" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Text="{Binding FileText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,20,0,0" Visibility="{Binding IsExistingSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="What the file is" />
+                            <RadioButton x:Name="SchemaImportFullOption" GroupName="SchemaImportMode"
+                                         IsChecked="{Binding IsFullMode, Mode=TwoWay}"
+                                         AutomationProperties.HelpText="The schema's entities that aren't in the file are offered for removal.">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Full schema" />
+                                    <Run Text="— the file is the whole schema. Entities it doesn't name are offered for removal." />
+                                </TextBlock>
+                            </RadioButton>
+                            <RadioButton x:Name="SchemaImportPartialOption" Margin="0,8,0,0" GroupName="SchemaImportMode"
+                                         IsChecked="{Binding IsPartialMode, Mode=TwoWay}"
+                                         AutomationProperties.HelpText="Only the entities the file names are added or changed.">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Partial update" />
+                                    <Run Text="— adds and changes only the entities the file names; nothing else is touched." />
+                                </TextBlock>
+                            </RadioButton>
+                            <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       Text="{Binding StyleNote}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,20,0,0" Visibility="{Binding IsNewSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Label x:Name="SchemaImportNameLabel" Padding="0,0,0,4" Content="Schema name" />
+                            <TextBox x:Name="SchemaImportNameBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportNameLabel}"
+                                     controls:Placeholder.Text="Name of the new schema"
+                                     Text="{Binding NewSchemaName, UpdateSourceTrigger=PropertyChanged}" />
+                            <Label x:Name="SchemaImportStyleLabel" Margin="0,12,0,0" Padding="0,0,0,4" Content="Naming style" />
+                            <ComboBox x:Name="SchemaImportStyleBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportStyleLabel}"
+                                      ItemsSource="{Binding NamingStyleOptions}" DisplayMemberPath="Label"
+                                      SelectedItem="{Binding SelectedNamingStyle}" />
+                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                       Text="{Binding SelectedNamingStyle.Example}" />
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Visibility="{Binding IsNewSchema, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Label x:Name="SchemaImportNameLabel" Padding="0,0,0,4" Content="Schema name" />
-                        <TextBox x:Name="SchemaImportNameBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportNameLabel}"
-                                 controls:Placeholder.Text="Name of the new schema"
-                                 Text="{Binding NewSchemaName, UpdateSourceTrigger=PropertyChanged}" />
-                        <Label x:Name="SchemaImportStyleLabel" Margin="0,12,0,0" Padding="0,0,0,4" Content="Naming style" />
-                        <ComboBox x:Name="SchemaImportStyleBox" AutomationProperties.LabeledBy="{Binding ElementName=SchemaImportStyleLabel}"
-                                  ItemsSource="{Binding NamingStyleOptions}" DisplayMemberPath="Label"
-                                  SelectedItem="{Binding SelectedNamingStyle}" />
-                        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                   Text="{Binding SelectedNamingStyle.Example}" />
-                    </StackPanel>
-                    <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Style="{StaticResource PageDescriptionTextStyle}"
-                               Text="Names are matched however they are written: customer_order, CustomerOrder and Customer order are the same entity. Groups aren't imported." />
-                </StackPanel>
+                </ScrollViewer>
 
                 <!-- The review. -->
                 <DockPanel x:Name="SchemaImportReview"

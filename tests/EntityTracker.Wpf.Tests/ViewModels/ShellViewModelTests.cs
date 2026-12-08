@@ -1924,7 +1924,9 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 string second = Path.Combine(folder, "sales.csv");
                 await File.WriteAllTextAsync(second, "Entity,Depends on\nOrderLine,Order\nOrder,\nCustomer,\nInvoice,Order\n");
                 await using ShellHarness harness = await ShellHarness.CreateAsync();
-                QueuedImportFiles files = new(first, second);
+                string bad = Path.Combine(folder, "bad.csv");
+                await File.WriteAllTextAsync(bad, "Order,Customer\n");
+                QueuedImportFiles files = new(first, bad, second);
                 using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
                     lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true),
                     schemaImportFiles: files);
@@ -1935,9 +1937,14 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 Assert.True(page.CanImport);
 
                 // As a new schema: named after the file, in the style chosen here.
+                // The dialog opens first, with the format, and the file is chosen from it.
                 page.ImportSchemaCommand.Execute(null);
-                await WaitUntilAsync(() => import.IsOptionsStep);
+                Assert.True(import.IsOptionsStep);
+                Assert.Equal(("No file chosen", "Choose file…", false), (import.FileText, import.ChooseFileLabel, import.CanContinue));
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasFile);
                 Assert.Equal(["*.csv", "*.xlsx"], files.Patterns);
+                Assert.Equal(("Sales model.csv", "Choose another file…"), (import.FileText, import.ChooseFileLabel));
                 Assert.True(page.IsDialogOpen);
                 Assert.True(import.IsNewSchema);
                 Assert.Equal(("Import schema", "Sales model", "Create schema"),
@@ -1969,12 +1976,21 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
 
                 // Into the schema, as a full schema: the mode must be chosen; the schema's style is used.
                 page.ImportIntoSchemaCommand.Execute(null);
-                await WaitUntilAsync(() => import.IsOptionsStep);
+                Assert.True(import.IsOptionsStep);
+                Assert.False(import.HasFile);
+                // A file that can't be read says why, above the format, and can't be imported.
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasFileProblem);
+                Assert.Contains("one called Entity", import.FileProblem);
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.FileText == "sales.csv");
+                Assert.False(import.HasFileProblem);
+                Assert.False(import.CanContinue);
+                import.IsFullMode = true;
+                Assert.True(import.CanContinue);
                 Assert.True(import.IsExistingSchema);
                 Assert.Equal("Import into Sales model", import.Title);
                 Assert.Equal("New entities are named in the schema's style: snake_case.", import.StyleNote);
-                Assert.False(import.CanContinue);
-                import.IsFullMode = true;
                 import.ContinueCommand.Execute(null);
                 await WaitUntilAsync(() => import.IsReviewStep);
                 Assert.Equal(["Removed entities", "Changed dependencies", "New entities"],
@@ -2011,8 +2027,11 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 Assert.Equal(["order>customer", "order_line>order"], content.Dependencies
                     .Select(d => $"{names[d.DependentEntityId]}>{names[d.DependencyEntityId]}").Order(StringComparer.Ordinal));
 
-                // With no file chosen, nothing opens.
+                // Closing the file dialog without a file leaves the import as it was; Cancel closes it.
                 page.ImportIntoSchemaCommand.Execute(null);
+                import.ChooseFileCommand.Execute(null);
+                Assert.Equal((true, false), (import.IsOpen, import.HasFile));
+                import.CancelCommand.Execute(null);
                 Assert.False(import.IsOpen);
             }).Task.Unwrap();
         }

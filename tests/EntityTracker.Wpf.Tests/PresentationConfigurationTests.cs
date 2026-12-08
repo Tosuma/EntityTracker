@@ -2113,6 +2113,16 @@ public sealed class PresentationConfigurationTests
             ((string?)dialog.Attribute("Panel.ZIndex"), (string?)dialog.Attribute("Size"),
                 (string?)dialog.Attribute("DataContext"), (string?)dialog.Attribute("CancelCommand")));
         Assert.Equal("SchemasRoot", (string?)dialog.Parent!.Attribute(x + "Name"));
+        // Its first step says what the file must look like, with an example, before a file is chosen.
+        XElement options = Named("SchemaImportOptions");
+        XElement[] steps = options.Elements().ToArray();
+        Assert.True(Array.IndexOf(steps, Named("SchemaImportExample")) <
+                    Array.IndexOf(steps, Named("SchemaImportChooseFileButton").Parent!));
+        Assert.Equal(["Entity", "Depends on"], Named("SchemaImportExample").Descendants()
+            .Where(static element => (string?)element.Attribute("Grid.Row") == "0")
+            .Select(static element => (string?)element.Attribute("Text")));
+        Assert.Equal("{Binding ChooseFileCommand}", (string?)Named("SchemaImportChooseFileButton").Attribute("Command"));
+        Assert.Equal("{Binding FileProblem}", (string?)Named("SchemaImportFileProblem").Attribute("Text"));
         Assert.Equal("{Binding IsFullMode, Mode=TwoWay}", (string?)Named("SchemaImportFullOption").Attribute("IsChecked"));
         Assert.Equal("{Binding IsPartialMode, Mode=TwoWay}", (string?)Named("SchemaImportPartialOption").Attribute("IsChecked"));
         Assert.Equal("{Binding ImportLabel}", (string?)Named("SchemaImportButton").Attribute("Content"));

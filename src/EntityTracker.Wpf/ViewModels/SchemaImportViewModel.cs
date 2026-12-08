@@ -168,6 +168,7 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     private readonly AsyncCommand _importCommand;
     private readonly RelayCommand _cancelCommand;
     private readonly RelayCommand _backCommand;
+    private readonly AsyncCommand _chooseFileCommand;
     private readonly Dictionary<string, bool> _decisions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SchemaEntityId?> _resolutions = new(StringComparer.Ordinal);
     private Dictionary<string, SchemaImportChangeItem> _items = new(StringComparer.Ordinal);
@@ -198,6 +199,7 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         _importCommand = new AsyncCommand(ImportAsync, () => !_isBusy && CanImport);
         _cancelCommand = new RelayCommand(Cancel, () => !_isBusy);
         _backCommand = new RelayCommand(Back, () => !_isBusy && _isReviewing);
+        _chooseFileCommand = new AsyncCommand(ChooseFileAsync, () => !_isBusy && IsOptionsStep);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -205,17 +207,27 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     /// <summary>Raised after an import was applied, with the schema it went into.</summary>
     public event EventHandler<SchemaId>? Imported;
 
-    public bool IsOpen => _file is not null;
+    public bool IsOpen => _schema is not null || _project is not null;
     public bool IsNewSchema => _project is not null;
     public bool IsExistingSchema => _schema is not null;
     public bool IsOptionsStep => IsOpen && !_isReviewing;
     public bool IsReviewStep => IsOpen && _isReviewing;
     public string FileName => _file?.FileName ?? string.Empty;
+    public bool HasFile => _file is not null;
+    public string FileText => _file is null ? "No file chosen" : _file.FileName;
+    public string ChooseFileLabel => _file is null ? "Choose file…" : "Choose another file…";
+
+    /// <summary>Why the chosen file can't be read, shown above the description of the format.</summary>
+    public string? FileProblem => _file?.Problems.FirstOrDefault() is { } problem && _file.Rows.Count == 0
+        ? problem
+        : null;
+
+    public bool HasFileProblem => FileProblem is not null;
 
     public string Title => IsNewSchema ? "Import schema" : $"Import into {_schema?.Name}";
 
     public string Description => IsOptionsStep
-        ? $"From {FileName}. Nothing changes until you select Import."
+        ? "Choose a file in the format below. Nothing changes until you select Import."
         : "Decide each change; nothing changes until you select Import.";
 
     // The options step.
@@ -253,7 +265,8 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     /// <summary>How the entities an import into an existing schema adds are named.</summary>
     public string StyleNote => $"New entities are named in the schema's style: {SelectedNamingStyle.Label}.";
 
-    public bool CanContinue => IsNewSchema ? NewSchemaName.Trim().Length > 0 : _mode is not null;
+    public bool CanContinue => HasFile && !HasFileProblem &&
+                               (IsNewSchema ? NewSchemaName.Trim().Length > 0 : _mode is not null);
 
     // The review step.
     public ObservableCollection<string> Problems { get; }
@@ -321,27 +334,25 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     public ICommand ImportCommand => _importCommand;
     public ICommand CancelCommand => _cancelCommand;
     public ICommand BackCommand => _backCommand;
+    public ICommand ChooseFileCommand => _chooseFileCommand;
 
-    /// <summary>Asks for a file and opens the dialog to import it into <paramref name="schema"/>.</summary>
-    public async Task StartAsync(Schema schema, CancellationToken cancellationToken = default)
+    /// <summary>Opens the dialog to import a file into <paramref name="schema"/>, starting with the file's format.</summary>
+    public void Start(Schema schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
-        await OpenAsync(cancellationToken, () =>
-        {
-            _schema = schema;
-            _project = null;
-        });
+        Reset();
+        _schema = schema;
+        _selectedNamingStyle = NamingStyleOption.For(schema.NamingStyle);
+        NotifyAll();
     }
 
-    /// <summary>Asks for a file and opens the dialog to make a new schema of <paramref name="project"/> from it.</summary>
-    public async Task StartNewAsync(Project project, CancellationToken cancellationToken = default)
+    /// <summary>Opens the dialog to make a new schema of <paramref name="project"/> from a file.</summary>
+    public void StartNew(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        await OpenAsync(cancellationToken, () =>
-        {
-            _schema = null;
-            _project = project;
-        });
+        Reset();
+        _project = project;
+        NotifyAll();
     }
 
     internal bool? Decision(SchemaImportChangeItem item)
@@ -379,19 +390,20 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
 
     private static string Name(SchemaImportChangeItem item) => item.Change.Entity.Name;
 
-    private async Task OpenAsync(CancellationToken cancellationToken, Action target)
+    private async Task ChooseFileAsync()
     {
         string? path = _picker.SelectFile(_service.FilePatterns);
         if (path is null) return;
-        Reset();
-        target();
-        SchemaImportFile file = await _service.ReadAsync(path, cancellationToken);
-        _file = file;
-        if (IsNewSchema)
-            _newSchemaName = Path.GetFileNameWithoutExtension(file.FileName);
-        else
-            _selectedNamingStyle = NamingStyleOption.For(_schema!.NamingStyle);
-        NotifyAll();
+        await RunAsync(async () =>
+        {
+            string? previousDefault = _file is null ? null : Path.GetFileNameWithoutExtension(_file.FileName);
+            SchemaImportFile file = await _service.ReadAsync(path);
+            _file = file;
+            // A new schema is named after its file, unless a name was typed.
+            if (IsNewSchema && (NewSchemaName.Trim().Length == 0 || NewSchemaName == previousDefault))
+                _newSchemaName = Path.GetFileNameWithoutExtension(file.FileName);
+            NotifyAll();
+        });
     }
 
     private void SetMode(SchemaImportMode mode)
@@ -569,7 +581,8 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         foreach (string name in new[]
                  {
                      nameof(IsOpen), nameof(IsNewSchema), nameof(IsExistingSchema), nameof(IsOptionsStep), nameof(IsReviewStep),
-                     nameof(FileName), nameof(Title), nameof(Description), nameof(IsFullMode),
+                     nameof(FileName), nameof(HasFile), nameof(FileText), nameof(ChooseFileLabel),
+                     nameof(FileProblem), nameof(HasFileProblem), nameof(Title), nameof(Description), nameof(IsFullMode),
                      nameof(IsPartialMode), nameof(NewSchemaName), nameof(SelectedNamingStyle), nameof(StyleNote),
                      nameof(CanContinue), nameof(ImportLabel)
                  })
@@ -605,6 +618,7 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         _importCommand.NotifyCanExecuteChanged();
         _cancelCommand.NotifyCanExecuteChanged();
         _backCommand.NotifyCanExecuteChanged();
+        _chooseFileCommand.NotifyCanExecuteChanged();
     }
 
     private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";

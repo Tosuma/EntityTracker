@@ -65,9 +65,11 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
         CreateSchemaCommand = new RelayCommand(() => _catalog.OpenCreateSchema(Project));
         OpenSchemaCommand = new AsyncCommand<SchemaCard>(card => OpenAsync(card.Schema.Id), card => card is not null);
         BackToListCommand = new RelayCommand(BackToList);
-        ImportSchemaCommand = new AsyncCommand(() => Import!.StartNewAsync(Project), () => CanImport);
-        ImportIntoSchemaCommand = new AsyncCommand(
-            () => Editor is { } editor ? Import!.StartAsync(editor.Schema) : Task.CompletedTask, () => CanImport);
+        ImportSchemaCommand = new RelayCommand(() => Import!.StartNew(Project), () => CanImport);
+        ImportIntoSchemaCommand = new RelayCommand(() =>
+        {
+            if (Editor is { } editor) Import!.Start(editor.Schema);
+        }, () => CanImport);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
