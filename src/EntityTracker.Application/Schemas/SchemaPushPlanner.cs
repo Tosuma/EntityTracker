@@ -151,6 +151,8 @@ public static class SchemaPushPlanner
         private readonly Dictionary<SchemaEntityId, (SchemaBaselineEntity Old, TrackedEntity Entity)> _linked = [];
         private readonly Dictionary<SchemaEntityId, TrackedEntity> _targets = [];
         private readonly Dictionary<SchemaEntityId, BaselineEntry> _baseline = [];
+        // Add or link choices can make a dependency target available. Its ID is known for a link or placeholder.
+        private readonly Dictionary<SchemaEntityId, EntityId?> _offeredTargets = [];
         // Entities linked by name in this push: the Tracker's own values stand in for the missing baseline.
         private readonly HashSet<SchemaEntityId> _linkedByName = [];
         private readonly HashSet<EntityId> _created = [];
@@ -290,6 +292,7 @@ public static class SchemaPushPlanner
                     $"{_tracker.Name} already has an entity called {existing.SourceName}, linked to another " +
                     $"schema entity, so {added.Name} can't be added to it. Rename one of them first.");
 
+            _offeredTargets[added.Id] = existing?.Id;
             if (existing is { IsPlaceholder: false })
             {
                 // An entity the Tracker already has, but not from the schema, can be linked to it. Its own name,
@@ -367,26 +370,30 @@ public static class SchemaPushPlanner
                 if (was.Contains(dependency) == has) continue;
                 TrackedEntity? target = _targets.GetValueOrDefault(dependency) ??
                     (_linked.TryGetValue(dependency, out var old) ? old.Entity : null);
-                if (target is null) continue;
-                if (current.Contains(target.Id) == has)
+                bool needsTargetChoice = _offeredTargets.TryGetValue(dependency, out EntityId? offeredId) && has;
+                if (target is null && !needsTargetChoice) continue;
+                if ((target?.Id ?? offeredId) is { } targetId && current.Contains(targetId) == has)
                 {
-                    Settle(entry, dependency, has);
+                    if (target is not null) Settle(entry, dependency, has);
                     continue;
                 }
+                string targetName = target?.SourceName ?? NameOf(dependency);
                 SchemaPushChoice? choice = Decide(schemaEntity.Id, dependency,
                     has ? SchemaPushChangeKind.DependencyAdded : SchemaPushChangeKind.DependencyRemoved,
                     owner.SourceName, false,
                     has
-                        ? $"In the schema, {owner.SourceName} depends on {target.SourceName}; in this tracker it doesn't."
-                        : $"In the schema, {owner.SourceName} no longer depends on {target.SourceName}.",
+                        ? $"In the schema, {owner.SourceName} depends on {targetName}; in this tracker it doesn't." +
+                          (needsTargetChoice ? $" Add or link {targetName} in this push to add the dependency." : "")
+                        : $"In the schema, {owner.SourceName} no longer depends on {targetName}.",
                     has ? "Add the dependency" : "Remove the dependency",
                     has ? "Leave it out" : "Keep the dependency");
+                if (target is null || choice is null) continue;
                 if (choice == SchemaPushChoice.Schema)
                 {
                     if (has) Desired(owner.Id).Add(target.Id);
                     else Desired(owner.Id).Remove(target.Id);
                 }
-                if (choice is not null) Settle(entry, dependency, has);
+                Settle(entry, dependency, has);
             }
 
             static void Settle(BaselineEntry entry, SchemaEntityId dependency, bool has)

@@ -237,6 +237,72 @@ public sealed class SchemaTrackerTests
         Assert.False((await fixture.Trackers.GetPendingChangesAsync(schema.Id)).HasChanges);
     }
 
+    [Theory]
+    [InlineData(false, SchemaPushChangeKind.Added)]
+    [InlineData(true, SchemaPushChangeKind.Linked)]
+    public async Task Push_ReviewsDependencyOnAnEntityAddedOrLinkedInTheSamePush(
+        bool targetAlreadyExists, SchemaPushChangeKind targetChangeKind)
+    {
+        await using TemporarySqliteFile file = new();
+        Fixture fixture = await Fixture.CreateAsync(file);
+        Schema schema = await fixture.SchemaAsync("Model", ("Order", "", []));
+        Tracker tracker = await fixture.Trackers.CreateTrackerAsync(schema.Id, "Team A");
+        TrackedEntity customer = new(EntityId.New(), tracker.Id, "Customer", DevelopmentStatus.InProgress);
+        if (targetAlreadyExists)
+            await fixture.EditAsync(tracker.Id, _ => new TrackedStateChangeSet([customer], [], []));
+
+        SchemaEntity order = Assert.Single((await fixture.Editing.GetContentAsync(schema.Id)).Entities);
+        Assert.True((await fixture.Editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(order.Id, "Order", "", ["Customer"]))).Succeeded);
+
+        SchemaPushReview review = await fixture.Trackers.ReviewPushAsync(schema.Id);
+        Assert.Equal(2, review.Changes.Count);
+        SchemaPushChange target = Assert.Single(review.Changes, change => change.Kind == targetChangeKind);
+        SchemaPushChange dependency = Assert.Single(review.Changes,
+            change => change.Kind == SchemaPushChangeKind.DependencyAdded);
+        Assert.Equal(order.Id, dependency.SchemaEntityId);
+        Assert.Equal(target.SchemaEntityId, dependency.DependencyId);
+        target.Choice = SchemaPushChoice.Schema;
+        dependency.Choice = SchemaPushChoice.Schema;
+        await fixture.Trackers.ApplyPushAsync(review);
+
+        TrackedEntity[] entities = await fixture.EntitiesAsync(tracker.Id);
+        TrackedEntity pushedCustomer = entities.Single(entity => entity.SourceName == "Customer");
+        if (targetAlreadyExists)
+            Assert.Equal(customer.Id, pushedCustomer.Id);
+        Assert.Equal(new EntityDependency(entities.Single(entity => entity.SourceName == "Order").Id,
+            pushedCustomer.Id), Assert.Single(await fixture.DependenciesAsync(tracker.Id)));
+        Assert.Empty((await fixture.Trackers.ReviewPushAsync(schema.Id)).Changes);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(SchemaPushChoice.Tracker)]
+    public async Task Push_DoesNotApplyADependencyWhenItsNewTargetIsLeftOut(SchemaPushChoice? targetChoice)
+    {
+        await using TemporarySqliteFile file = new();
+        Fixture fixture = await Fixture.CreateAsync(file);
+        Schema schema = await fixture.SchemaAsync("Model", ("Order", "", []));
+        Tracker tracker = await fixture.Trackers.CreateTrackerAsync(schema.Id, "Team A");
+        SchemaEntity order = Assert.Single((await fixture.Editing.GetContentAsync(schema.Id)).Entities);
+        Assert.True((await fixture.Editing.SaveEntityAsync(schema.Id,
+            new SchemaEntityEdit(order.Id, "Order", "", ["Customer"]))).Succeeded);
+
+        SchemaPushReview review = await fixture.Trackers.ReviewPushAsync(schema.Id);
+        Assert.Single(review.Changes, change => change.Kind == SchemaPushChangeKind.Added).Choice = targetChoice;
+        Assert.Single(review.Changes, change => change.Kind == SchemaPushChangeKind.DependencyAdded).Choice =
+            SchemaPushChoice.Schema;
+        await fixture.Trackers.ApplyPushAsync(review);
+
+        Assert.Equal("Order", Assert.Single(await fixture.EntitiesAsync(tracker.Id)).SourceName);
+        Assert.Empty(await fixture.DependenciesAsync(tracker.Id));
+        SchemaPushReview next = await fixture.Trackers.ReviewPushAsync(schema.Id);
+        if (targetChoice is null)
+            Assert.Contains(next.Changes, change => change.Kind == SchemaPushChangeKind.DependencyAdded);
+        else
+            Assert.Empty(next.Changes);
+    }
+
     [Fact]
     public async Task Push_IsRefusedWithoutWritingWhenTheSchemaOrATrackerChangedAfterTheReview()
     {
