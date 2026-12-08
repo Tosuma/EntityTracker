@@ -360,6 +360,8 @@ are never offered.
 - An entity added to the schema is added as Not started. If the Tracker already has an entity with
   that name that isn't linked yet, you can link it instead; the next push then offers any difference.
   A declined addition isn't offered again until the schema changes that entity.
+- If an existing entity gains a dependency on an entity being added or linked, the review offers
+  both choices. To push the dependency, accept both changes for that Tracker.
 - An entity removed from the schema is archived in the Tracker, so its progress can be restored; Keep
   tracker leaves it as the Tracker's own entity.
 - A declined change isn't asked about again until the schema changes the same thing again.
