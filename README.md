@@ -299,8 +299,8 @@ first, and removes those dependencies with it.
 
 ### Import a schema from a CSV or Excel file
 
-**Import schema…** on the Schemas page makes a new schema from a file, with a name (the file's name
-to start with) and naming style. **Import…** in an open schema brings a file into it, as one of two
+**Import schema** on the Schemas page makes a new schema from a file, with a name (the file's name
+to start with) and naming style. **Import** in an open schema brings a file into it, as one of two
 kinds:
 
 - **Full schema**: the file is the whole schema, so the schema's entities the file doesn't name are
@@ -330,6 +330,15 @@ An import is refused, and changes nothing, if the schema changed after the revie
 ![The import's first step: the file's format, the chosen file and how to import it](images/light/schema-import-file.png)
 
 ![Reviewing a full import change by change](images/light/schema-import-review.png)
+
+### Export a schema
+
+**Export** in an open schema saves it as an Excel workbook (`.xlsx`) or a CSV file (`.csv`) in the
+layout import reads: an **Entity** column and a **Depends on** column, one row per entity, with its
+dependencies one per line. Import that file as a new schema to copy the schema to another Project, or
+edit it in a spreadsheet and import it back. A CSV file uses the separator chosen for the Overview
+export in Settings › Tracker views. Groups aren't exported. A CSV cell that would start with `=`, `+`,
+`-` or `@` gets a leading `'` so a spreadsheet doesn't run it as a formula; import removes it again.
 
 Schemas are part of the Project, so Git sync shares them with everyone who has it. Changes made on
 different computers are merged: a dependency one person added and another person removed both take

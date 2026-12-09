@@ -78,10 +78,10 @@ public sealed class SchemaImportFileReader : ISchemaImportFileReader
         for (int index = headerIndex + 1; index < records.Count; index++)
         {
             IReadOnlyList<string> record = records[index];
-            string name = Cell(record, entityColumn).Trim();
+            string name = Unguard(Cell(record, entityColumn).Trim());
             string[]? dependencies = dependencyColumn < 0
                 ? null
-                : Cell(record, dependencyColumn).Split(DependencySeparators,
+                : Unguard(Cell(record, dependencyColumn).Trim()).Split(DependencySeparators,
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (name.Length == 0 && (dependencies is null || dependencies.Length == 0)) continue;
             rows.Add(new SchemaImportRow(index + 1, name, dependencies));
@@ -191,6 +191,13 @@ public sealed class SchemaImportFileReader : ISchemaImportFileReader
                 return index;
         return -1;
     }
+
+    /// <summary>
+    /// Removes the apostrophe a CSV export puts before a leading formula marker (see
+    /// <see cref="SchemaExportFileWriter"/>), so an exported file imports the names it was given.
+    /// </summary>
+    private static string Unguard(string cell) =>
+        cell.Length > 1 && cell[0] == '\'' && SchemaExportFileWriter.FormulaMarkers.Contains(cell[1]) ? cell[1..] : cell;
 
     private static string Cell(IReadOnlyList<string> record, int column) =>
         column < record.Count ? record[column] : string.Empty;

@@ -44,7 +44,7 @@ public sealed class ChartLineChoiceViewModel : INotifyPropertyChanged
 
     public string Title => _isSave ? "Save image" : "Copy image";
 
-    public string ConfirmLabel => _isSave ? "Save image…" : "Copy image";
+    public string ConfirmLabel => _isSave ? "Save image" : "Copy image";
 
     /// <summary>The ticked lines.</summary>
     public ProgressOverTimeLines Selected => Lines

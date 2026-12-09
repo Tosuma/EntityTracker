@@ -109,8 +109,12 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         SchemaTrackerService? schemaTrackers = null,
         InAppDialogs? dialogs = null,
         SchemaImportService? schemaImport = null,
-        ISchemaImportFilePicker? schemaImportFiles = null)
+        ISchemaImportFilePicker? schemaImportFiles = null,
+        ISchemaExportFileWriter? schemaExportWriter = null,
+        ISchemaExportFilePicker? schemaExportFiles = null)
     {
+        _schemaExportWriter = schemaExportWriter;
+        _schemaExportFiles = schemaExportFiles;
         _schemaImport = schemaImport;
         _schemaImportFiles = schemaImportFiles;
         Dialogs = dialogs ?? new InAppDialogs();
@@ -397,6 +401,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
     private readonly SchemaTrackerService? _schemaTrackers;
     private readonly SchemaImportService? _schemaImport;
     private readonly ISchemaImportFilePicker? _schemaImportFiles;
+    private readonly ISchemaExportFileWriter? _schemaExportWriter;
+    private readonly ISchemaExportFilePicker? _schemaExportFiles;
     private ProjectSchemasViewModel? _schemasPage;
 
     public ProjectDevelopersViewModel? Developers
@@ -1254,7 +1260,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
                     Notifications, _discardConfirmation.ConfirmDiscard, _logger, _schemaTrackers,
                     _schemaImport is not null && _schemaImportFiles is not null
                         ? new SchemaImportViewModel(_schemaImport, _schemaImportFiles, Notifications, _logger)
-                        : null);
+                        : null,
+                    _schemaExportWriter, _schemaExportFiles,
+                    () => OverviewExport?.Separator ?? OverviewCsvSeparator.Semicolon);
         SelectedDestination = destination;
         if (CurrentWorkspace is not null && IsTrackerDestination(destination))
         {

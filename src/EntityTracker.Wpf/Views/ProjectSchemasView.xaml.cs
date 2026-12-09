@@ -9,6 +9,8 @@ namespace EntityTracker.Wpf.Views;
 
 public partial class ProjectSchemasView : UserControl
 {
+    private bool _exportPopupWasOpenAtPointerDown;
+
     public ProjectSchemasView() => InitializeComponent();
 
     private ProjectSchemasViewModel? Page => SchemasRoot.DataContext as ProjectSchemasViewModel;
@@ -72,6 +74,28 @@ public partial class ProjectSchemasView : UserControl
         editor.CloseDetailsCommand.Execute(null);
         e.Handled = true;
     }
+
+    // The export menu opens and closes as the Overview's does: a click on the open menu's button closes it.
+    private void OnSchemaExportButtonPreviewMouseDown(object sender, MouseButtonEventArgs e) =>
+        _exportPopupWasOpenAtPointerDown = SchemaExportPopup.IsOpen;
+
+    private void OnSchemaExportButtonClick(object sender, RoutedEventArgs e)
+    {
+        SchemaExportPopup.IsOpen = !_exportPopupWasOpenAtPointerDown && !SchemaExportPopup.IsOpen;
+        _exportPopupWasOpenAtPointerDown = false;
+    }
+
+    private void OnSchemaExportPopupOpened(object sender, EventArgs e) => SchemaExcelExportButton.Focus();
+
+    private void OnSchemaExportPopupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        SchemaExportPopup.IsOpen = false;
+        SchemaExportButton.Focus();
+        e.Handled = true;
+    }
+
+    private void OnSchemaExportChosen(object sender, RoutedEventArgs e) => SchemaExportPopup.IsOpen = false;
 
     private void OnRenameSchema(object sender, RoutedEventArgs e)
     {

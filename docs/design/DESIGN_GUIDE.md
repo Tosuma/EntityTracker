@@ -205,6 +205,10 @@ Destructive actions require confirmation where the workflow already calls for it
 - Primary actions: a page header has at most one primary (dark) button, placed last, and **Open** on a
   card is primary too, since it's what the card is for. New entity leads on Tracker and schema pages; exports are secondary. Sync now is primary only while
   something is waiting to be synced.
+- Button labels never end in "…", even when the button opens a dialog or a file picker (Import,
+  Export, Remove, Choose file). Menu items keep the Windows convention: "…" when the item opens a
+  dialog (Naming style…, Convert to schema…). Text that reports work in progress ends in "…"
+  (Loading…).
 - Coral confirms anything that removes something from view: Archive, Recycle, Retire and Permanently delete.
 - Dialogs: every in-app dialog is a `ModalDialog`. It dims the page, keeps Tab inside, moves the focus in
   and back to what opened it, and closes on Esc (an open list inside takes the first Esc, and only the
@@ -243,7 +247,10 @@ Destructive actions require confirmation where the workflow already calls for it
   and Edit or New entity opens the entity dialog. The dialog has Create entity, Create and add another
   and Cancel for a new entity, and Save, Cancel and the destructive Remove at the far left for an
   existing one; removing asks in place, naming the entities that depend on it. The graph uses the
-  dependency tree, without status colours to explain.
+  dependency tree, without status colours to explain. The open schema's toolbar has Export (a
+  menu of Excel workbook or CSV file, like the Overview's Export) and Import as secondary buttons
+  before New entity, with the Arrow export up and Arrow import icons; Import schema on the list has
+  the Arrow import icon too.
   Between the heading and the tabs, a card says whether the schema's Trackers are up to date; when
   they aren't, it expands to list the unpushed changes, with Push to trackers at its right. The push
   review is a Large dialog over the open schema: what a push does on one line, that a push never changes progress fields

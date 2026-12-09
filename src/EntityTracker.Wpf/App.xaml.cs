@@ -164,6 +164,9 @@ public partial class App : System.Windows.Application
                 EntityTracker.Infrastructure.Schemas.SchemaImportFileReader>();
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaImportService>();
             services.AddSingleton<ISchemaImportFilePicker, SchemaImportFilePicker>();
+            services.AddSingleton<EntityTracker.Application.Schemas.ISchemaExportFileWriter,
+                EntityTracker.Infrastructure.Schemas.SchemaExportFileWriter>();
+            services.AddSingleton<ISchemaExportFilePicker, SchemaExportFilePicker>();
             services.AddSingleton<EntityTracker.Application.Schemas.SchemaConversionService>();
             services.AddSingleton<CatalogNameValidationService>();
             services.AddSingleton<PortfolioQueryService>();
