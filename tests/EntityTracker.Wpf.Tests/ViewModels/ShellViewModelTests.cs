@@ -2009,10 +2009,12 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 SchemaImportChangeItem invoiceOnOrder = Item(SchemaImportChangeKind.AddDependency, "invoice", "order");
                 Assert.Equal((true, true, "Skipped because invoice is skipped."),
                     (invoiceOnOrder.IsLocked, invoiceOnOrder.IsSkipped, invoiceOnOrder.LockReason));
+                Assert.Equal("invoice", Assert.Single(invoiceOnOrder.LockReasonText!.Parts, part => part.IsEntityName).Text);
                 Item(SchemaImportChangeKind.RemoveEntity, "product").IsApplied = true;
                 SchemaImportChangeItem lineOnProduct = Item(SchemaImportChangeKind.RemoveDependency, "order_line", "product");
                 Assert.Equal((true, true, "Applied because product is removed."),
                     (lineOnProduct.IsLocked, lineOnProduct.IsApplied, lineOnProduct.LockReason));
+                Assert.Equal("product", Assert.Single(lineOnProduct.SentenceText.Parts, part => part.IsEntityName).Text);
                 lineOnProduct.IsSkipped = true;
                 Assert.True(lineOnProduct.IsApplied);
                 Assert.False(import.CanImport);
