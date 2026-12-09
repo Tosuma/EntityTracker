@@ -2444,9 +2444,9 @@
                             Style="{StaticResource SecondaryButtonStyle}" />
                 </StackPanel>
             </controls:ModalDialog.Footer>
-            <TextBlock Foreground="{DynamicResource Brush.Text.Primary}"
-                       Text="{Binding Editor.ArchiveConfirmationMessage}"
-                       TextWrapping="Wrap" />
+            <controls:EntityNameTextBlock Foreground="{DynamicResource Brush.Text.Primary}"
+                                          EntityText="{Binding Editor.ArchiveConfirmationText}"
+                                          TextWrapping="Wrap" />
         </controls:ModalDialog>
 
         <controls:ModalDialog x:Name="PurgeConfirmationDialog" Panel.ZIndex="102" Title="Permanently delete entity?"
@@ -2467,9 +2467,9 @@
                 </StackPanel>
             </controls:ModalDialog.Footer>
             <StackPanel>
-                <TextBlock Foreground="{DynamicResource Brush.Text.Primary}"
-                           Text="{Binding Editor.PurgeConfirmationMessage}"
-                           TextWrapping="Wrap" />
+                <controls:EntityNameTextBlock Foreground="{DynamicResource Brush.Text.Primary}"
+                                              EntityText="{Binding Editor.PurgeConfirmationText}"
+                                              TextWrapping="Wrap" />
                 <TextBlock Margin="0,14,0,4"
                            Foreground="{DynamicResource Brush.Text.Primary}"
                            Text="Type the exact entity name to continue:"

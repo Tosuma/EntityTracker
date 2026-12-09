@@ -843,28 +843,96 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
-    public void HelpTopicRowsSizeToTheirOwnContent()
+    public void HelpOffersAnArticleForEachTopicAndStartsWithGettingStarted()
     {
         XDocument help = LoadWpfXaml("Views", "HelpView.xaml");
-        XElement FindCard(string title) => help.Descendants()
-            .Single(element => element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == title)
-            .Ancestors().First(element => element.Name.LocalName == "Border");
+        XElement topicList = help.Descendants().Single(element => element.Name.LocalName == "ListBox");
+        Assert.Equal("Help topics", (string?)topicList.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{StaticResource NavigationListItemStyle}", (string?)topicList.Attribute("ItemContainerStyle"));
+        Assert.Equal("0", (string?)topicList.Attribute("SelectedIndex"));
 
-        XElement reports = FindCard("Reports");
-        XElement recycle = FindCard("Recycle, Restore, and Permanently delete");
-        XElement navigation = FindCard("Portfolio, Project, and Tracker");
-
-        XElement grid = Assert.IsType<XElement>(reports.Parent);
-        Assert.Equal("Grid", grid.Name.LocalName);
-        Assert.Same(grid, navigation.Parent);
-        Assert.Same(grid, recycle.Parent);
-        Assert.Equal("0", (string?)navigation.Attribute("Grid.Row") ?? "0");
-        Assert.Equal("1", (string?)reports.Attribute("Grid.Row"));
-        Assert.Equal("1", (string?)recycle.Attribute("Grid.Row"));
+        XElement[] items = topicList.Elements().ToArray();
         Assert.Equal(
-            new[] { "Auto", "Auto" },
-            grid.Elements(grid.Name.Namespace + "Grid.RowDefinitions").Single()
-                .Elements().Select(row => (string?)row.Attribute("Height")));
+            new[] { "Getting started", "Trackers", "Schemas", "Reports and exports", "Recycle bin", "Git sync" },
+            items.Select(item => (string?)item.Attribute("Content")));
+
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement[] articles = help.Descendants().Where(element => element.Name.LocalName == "DataTemplate").ToArray();
+        Assert.Equal(items.Length, articles.Length);
+        Assert.Equal(
+            articles.Select(article => $"{{StaticResource {(string?)article.Attribute(xaml + "Key")}}}"),
+            items.Select(item => (string?)item.Attribute("Tag")));
+        Assert.All(articles, article =>
+        {
+            Assert.Equal("StackPanel", Assert.Single(article.Elements()).Name.LocalName);
+            Assert.Contains(article.Descendants(), heading =>
+                (string?)heading.Attribute("Style") == "{StaticResource HelpTopicHeadingStyle}" &&
+                (string?)heading.Attribute("Text") == "{Binding}");
+        });
+
+        XElement scrollViewer = help.Descendants().Single(element => element.Name.LocalName == "ScrollViewer");
+        Assert.Equal("False", (string?)scrollViewer.Attribute("Focusable"));
+        Assert.Equal("False", (string?)scrollViewer.Attribute("CanContentScroll"));
+        Assert.NotNull(topicList.Attribute("PreviewKeyDown"));
+
+        XElement reader = Assert.Single(scrollViewer.Elements());
+        Assert.Equal("ContentPresenter", reader.Name.LocalName);
+        Assert.Equal("{Binding SelectedValue, ElementName=HelpTopicList}", (string?)reader.Attribute("ContentTemplate"));
+        Assert.Equal("{Binding SelectedItem.Content, ElementName=HelpTopicList}", (string?)reader.Attribute("Content"));
+    }
+
+    [Fact]
+    public void HelpDistinguishesLiteralPathsSchemaValuesAndKeysFromBodyText()
+    {
+        XDocument help = LoadWpfXaml("Views", "HelpView.xaml");
+        string[] tokens =
+        [
+            @"%LOCALAPPDATA%\EntityTracker\backups\v<schema-version>",
+            "snake_case", "Order line", "order_line", "Entity", "Depends on",
+            "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+N", "Ctrl+F", "Ctrl+E", "Ctrl+click",
+            "F5", "Esc", "Enter", "Tab", "+", "−", "0"
+        ];
+        XElement[] inlineCode = help.Descendants().Where(element =>
+            element.Name.LocalName == "ContentControl" &&
+            (string?)element.Attribute("Style") == "{StaticResource InlineCodeStyle}")
+            .ToArray();
+        Assert.All(tokens, token => Assert.Contains(inlineCode, code => (string?)code.Attribute("Content") == token));
+        Assert.All(inlineCode, code => Assert.Equal("InlineUIContainer", code.Parent!.Name.LocalName));
+
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement codeStyle = LoadWpfXaml("Themes", "EntityTrackerTypography.xaml").Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "InlineCodeStyle");
+        XElement background = Assert.Single(codeStyle.Descendants(), element => element.Name.LocalName == "Border");
+        Assert.Equal("5,2", (string?)background.Attribute("Padding"));
+        Assert.Equal("4", (string?)background.Attribute("CornerRadius"));
+
+        XElement shortcut = inlineCode.Single(code => (string?)code.Attribute("Content") == "Ctrl+1");
+        XElement paragraph = Assert.IsType<XElement>(shortcut.Parent?.Parent);
+        Assert.Equal("Press Ctrl+1 for Overview, Ctrl+2 for Dependency graph, or Ctrl+3 for Archived. Press F5 to refresh.",
+            string.Concat(paragraph.Elements().Select(inline =>
+                (string?)inline.Attribute("Text") ?? (string?)Assert.Single(inline.Elements()).Attribute("Content"))));
+    }
+
+    [Fact]
+    public void SchemaReviewAndEntityConfirmationTextUsesTheSharedInlineRenderer()
+    {
+        (string view, string[] bindings)[] targets =
+        [
+            ("ProjectSchemasView.xaml",
+            [
+                "Change.DescriptionText", "Change.UseSchemaText", "Change.KeepTrackerText",
+                "SentenceText", "LabelText", "LockReasonText"
+            ]),
+            ("TrackerWorkspaceView.xaml", ["Editor.ArchiveConfirmationText", "Editor.PurgeConfirmationText"])
+        ];
+
+        foreach (var (view, bindings) in targets)
+        {
+            XDocument xaml = LoadWpfXaml("Views", view);
+            Assert.All(bindings, binding => Assert.Contains(xaml.Descendants(), element =>
+                element.Name.LocalName == "EntityNameTextBlock" &&
+                (string?)element.Attribute("EntityText") == $"{{Binding {binding}}}"));
+        }
     }
 
     [Fact]
@@ -883,15 +951,15 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == "PageHeader" && (string?)element.Attribute("Title") == "Help");
         Assert.DoesNotContain("PostgreSQL", helpText, StringComparison.Ordinal);
         Assert.DoesNotContain("Copy SQL", helpText, StringComparison.Ordinal);
-        // A Tracker no longer imports CSV files; only Projects (from Git) and schemas (from a file) are imported.
-        string[] importPoints = help.Descendants()
-            .Select(static element => (string?)element.Attribute("Text") ?? string.Empty)
-            .Where(static text => text.Contains("import", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        Assert.Contains(importPoints, static text => text.Contains("Import schema…", StringComparison.Ordinal));
-        Assert.All(importPoints, static text => Assert.True(
-            text.Contains("Import project", StringComparison.Ordinal) ||
-            text.Contains("Import schema…", StringComparison.Ordinal), text));
+        // A Tracker no longer imports CSV files. The file instructions belong to Schemas.
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement schemaTopic = help.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "SchemasTopic");
+        Assert.Contains("Import schema…", schemaTopic.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Import project", helpText, StringComparison.Ordinal);
+        XElement fileInstructions = Assert.Single(help.Descendants(), element =>
+            ((string?)element.Attribute("Text"))?.Contains("CSV", StringComparison.Ordinal) == true);
+        Assert.Contains(schemaTopic, fileInstructions.Ancestors());
     }
 
     [Fact]

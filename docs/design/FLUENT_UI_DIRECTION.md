@@ -75,6 +75,9 @@ Utilities
   Settings
 ```
 
+Help stays under Utilities. Its topic list changes the article in the page, using the same
+keyboard and selection behaviour as Settings.
+
 Ready and Blocked remain Work-status filters within Overview. They are not separate destinations.
 Creating an entity is a command, not a destination: **New entity** on the Overview and Dependency
 graph toolbars (Ctrl+N) opens a dialog titled with the Tracker it adds to, so the target is never
