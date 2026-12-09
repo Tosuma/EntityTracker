@@ -1,6 +1,6 @@
 ---
 name: merge-and-release
-description: Merge an EntityTracker pull request into main and publish an app release, only when the user has asked for it. Check that the PR is up to date and its CI is green, merge it with a merge commit, and wait for main's CI including the package job. Rerun a failure once; if it fails again, open, merge and release a fix PR. Once main is green, choose the version bump, write a user-facing message, tag with New-AppRelease.ps1 from a clean worktree, check the tag's CI and close the linked issues. Skips the release when nothing that installed apps use has changed. Handles stacked PRs one at a time, in order. Use for "merge PR #N", "merge it", "merge and release", or a change requested "and merge when done".
+description: Merge an EntityTracker pull request into main and publish an app release, only when the user has asked for it. Check that the PR is up to date and its CI is green, merge it with a merge commit, and wait for main's build and test and Docker installer jobs. Rerun a failure once; if it fails again, open, merge and release a fix PR. Once main is green, choose the version bump, write a user-facing message, tag with New-AppRelease.ps1 from a clean worktree, check the tag's CI and close the linked issues. Skips the release when nothing that installed apps use has changed. Handles stacked PRs one at a time, in order. Use for "merge PR #N", "merge it", "merge and release", or a change requested "and merge when done".
 ---
 
 # Merge a pull request and release
@@ -44,7 +44,7 @@ Keep the merge commit SHA, and don't delete the branch.
 
 1. Find the `push` run for the merge commit:
    `gh run list --branch main --event push --commit <sha> --json status,conclusion,databaseId`.
-2. Wait until it completes. All three jobs must succeed, **including "Package Windows application"**:
+2. Wait for **Build and test** and **Build in Docker as the installer does** to succeed:
    `gh run view <id> --json jobs`.
 3. **If it fails:** rerun the failed jobs once with `gh run rerun <id> --failed`, and wait again.
 4. **If the rerun fails too:**
@@ -94,8 +94,9 @@ Keep the merge commit SHA, and don't delete the branch.
 
    The script reads the latest tag from `origin`, creates the next `app-vX.Y.Z` and pushes only that
    tag. Never move or reuse a pushed tag.
-4. **Wait for the tag's CI:** `gh run list --branch app-vX.Y.Z`. All jobs must pass, including the
-   package job. If it fails, report it: the tag is already visible to installed apps.
+4. **Wait for the tag's CI:** `gh run list --branch app-vX.Y.Z`. **Build and test** and **Build in
+   Docker as the installer does** must pass. If either fails, report the failure because installed
+   apps can already see the tag.
 5. Remove the worktree, if you made one, when the series is finished (`git worktree remove .worktrees/release`).
 
 ## 5. Close out
