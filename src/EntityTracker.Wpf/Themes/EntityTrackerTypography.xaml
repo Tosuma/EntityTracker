@@ -11,6 +11,20 @@
     <system:Double x:Key="Height.Row">36</system:Double>
     <system:Double x:Key="Height.Header">40</system:Double>
 
+    <Style x:Key="InlineCodeStyle" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Padding="5,2" CornerRadius="4" Background="{DynamicResource Brush.Surface.Hover}">
+                        <TextBlock Text="{TemplateBinding Content}" FontFamily="Consolas" TextWrapping="Wrap" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="PageHeadingTextStyle" TargetType="{x:Type TextBlock}">
         <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
         <Setter Property="FontSize" Value="20" />

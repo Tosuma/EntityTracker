@@ -72,6 +72,22 @@ public sealed class SchemaPushChange : INotifyPropertyChanged
         string description,
         string useSchemaLabel,
         string keepTrackerLabel)
+        : this(trackerId, trackerName, schemaEntityId, dependencyId, kind, entityName, isConflict,
+            new EntityNameText(description), new EntityNameText(useSchemaLabel), new EntityNameText(keepTrackerLabel))
+    {
+    }
+
+    internal SchemaPushChange(
+        TrackerId trackerId,
+        string trackerName,
+        SchemaEntityId schemaEntityId,
+        SchemaEntityId? dependencyId,
+        SchemaPushChangeKind kind,
+        string entityName,
+        bool isConflict,
+        EntityNameText description,
+        EntityNameText useSchemaLabel,
+        EntityNameText keepTrackerLabel)
     {
         TrackerId = trackerId;
         TrackerName = trackerName;
@@ -80,9 +96,9 @@ public sealed class SchemaPushChange : INotifyPropertyChanged
         Kind = kind;
         EntityName = entityName;
         IsConflict = isConflict;
-        Description = description;
-        UseSchemaLabel = useSchemaLabel;
-        KeepTrackerLabel = keepTrackerLabel;
+        DescriptionText = description;
+        UseSchemaText = useSchemaLabel;
+        KeepTrackerText = keepTrackerLabel;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -94,9 +110,12 @@ public sealed class SchemaPushChange : INotifyPropertyChanged
     public SchemaPushChangeKind Kind { get; }
     public string EntityName { get; }
     public bool IsConflict { get; }
-    public string Description { get; }
-    public string UseSchemaLabel { get; }
-    public string KeepTrackerLabel { get; }
+    public EntityNameText DescriptionText { get; }
+    public EntityNameText UseSchemaText { get; }
+    public EntityNameText KeepTrackerText { get; }
+    public string Description => DescriptionText.PlainText;
+    public string UseSchemaLabel => UseSchemaText.PlainText;
+    public string KeepTrackerLabel => KeepTrackerText.PlainText;
 
     /// <summary>Identifies the change within its Tracker's plan, so a choice can be carried over.</summary>
     internal (SchemaEntityId, SchemaPushChangeKind, SchemaEntityId?) Key => (SchemaEntityId, Kind, DependencyId);

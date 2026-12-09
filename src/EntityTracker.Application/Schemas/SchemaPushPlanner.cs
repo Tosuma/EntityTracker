@@ -2,6 +2,8 @@ using EntityTracker.Application.Dependencies;
 using EntityTracker.Application.Persistence;
 using EntityTracker.Domain;
 
+using static EntityTracker.Application.EntityNameText;
+
 namespace EntityTracker.Application.Schemas;
 
 /// <summary>What a push does to one Tracker, as a change set and the Tracker's new baseline.</summary>
@@ -227,9 +229,9 @@ public static class SchemaPushPlanner
             string current = entity.SourceName;
             SchemaPushChoice? choice = Decide(now.Id, null, SchemaPushChangeKind.Name, current, conflict,
                 conflict
-                    ? $"The schema renamed {old} to {now.Name}; this tracker calls it {current}."
-                    : $"The schema renamed {current} to {now.Name}.",
-                $"Rename it {now.Name}", $"Keep {current}");
+                    ? new("The schema renamed ", Name(old), " to ", Name(now.Name), "; this tracker calls it ", Name(current), ".")
+                    : new("The schema renamed ", Name(current), " to ", Name(now.Name), "."),
+                new("Rename it ", Name(now.Name)), new("Keep ", Name(current)));
             if (choice == SchemaPushChoice.Schema) Rename(entity, now.Name);
             return choice is null ? null : now.Name;
         }
@@ -243,8 +245,9 @@ public static class SchemaPushPlanner
             bool conflict = !string.Equals(entity.GroupName, old, StringComparison.Ordinal);
             SchemaPushChoice? choice = Decide(now.Id, null, SchemaPushChangeKind.Group, entity.SourceName, conflict,
                 conflict
-                    ? $"The schema has {entity.SourceName} in {GroupText(now.GroupName)}; this tracker has it in {GroupText(entity.GroupName)}."
-                    : $"The schema moved {entity.SourceName} to {GroupText(now.GroupName)}.",
+                    ? new("The schema has ", Name(entity.SourceName),
+                        $" in {GroupText(now.GroupName)}; this tracker has it in {GroupText(entity.GroupName)}.")
+                    : new("The schema moved ", Name(entity.SourceName), $" to {GroupText(now.GroupName)}."),
                 $"Use {GroupText(now.GroupName)}", $"Keep {GroupText(entity.GroupName)}");
             if (choice == SchemaPushChoice.Schema) Regroup(entity, now.GroupName);
             return choice is null ? null : now.GroupName;
@@ -264,9 +267,10 @@ public static class SchemaPushPlanner
             SchemaPushChoice? choice = Decide(old.SchemaEntityId, null, SchemaPushChangeKind.Removed, entity.SourceName,
                 changed,
                 changed
-                    ? $"The schema removed {old.Name}, but this tracker changed {entity.SourceName} since the last push."
-                    : $"The schema removed {old.Name}.",
-                $"Archive {entity.SourceName}", "Keep it in this tracker only");
+                    ? new("The schema removed ", Name(old.Name), ", but this tracker changed ",
+                        Name(entity.SourceName), " since the last push.")
+                    : new("The schema removed ", Name(old.Name), "."),
+                new("Archive ", Name(entity.SourceName)), "Keep it in this tracker only");
             if (choice == SchemaPushChoice.Schema) _archives.Add(entity.Id);
             // Undecided, it stays linked as it was, so the removal is offered again.
             if (choice is null)
@@ -298,11 +302,13 @@ public static class SchemaPushPlanner
                 // An entity the Tracker already has, but not from the schema, can be linked to it. Its own name,
                 // group and dependencies become its baseline, so the next push offers any difference.
                 SchemaPushChoice? link = Decide(added.Id, null, SchemaPushChangeKind.Linked, existing.SourceName, false,
-                    (existing.LifecycleState == EntityLifecycleState.Active
-                        ? $"The schema added {added.Name}, and this tracker already has {existing.SourceName}."
-                        : $"The schema added {added.Name}, and this tracker has {existing.SourceName} archived.") +
-                    " Once it is linked, the next push offers any difference.",
-                    $"Link {existing.SourceName} to the schema", "Leave it unlinked");
+                    new("The schema added ", Name(added.Name),
+                        existing.LifecycleState == EntityLifecycleState.Active
+                            ? ", and this tracker already has " : ", and this tracker has ",
+                        Name(existing.SourceName),
+                        existing.LifecycleState == EntityLifecycleState.Active ? "." : " archived.",
+                        " Once it is linked, the next push offers any difference."),
+                    new("Link ", Name(existing.SourceName), " to the schema"), "Leave it unlinked");
                 if (link == SchemaPushChoice.Tracker) Decline(added);
                 if (link != SchemaPushChoice.Schema) return;
                 _targets[added.Id] = existing;
@@ -313,10 +319,10 @@ public static class SchemaPushPlanner
 
             SchemaPushChoice? choice = Decide(added.Id, null, SchemaPushChangeKind.Added, added.Name, false,
                 _schemaDependencies[added.Id].Any()
-                    ? $"The schema added {added.Name} ({GroupText(added.GroupName)}), which depends on " +
-                      $"{string.Join(", ", _schemaDependencies[added.Id].Select(NameOf).Order(StringComparer.OrdinalIgnoreCase))}."
-                    : $"The schema added {added.Name} ({GroupText(added.GroupName)}).",
-                $"Add {added.Name}", "Leave it out");
+                    ? new(["The schema added ", Name(added.Name), $" ({GroupText(added.GroupName)}), which depends on ",
+                        .. JoinNames(_schemaDependencies[added.Id].Select(NameOf).Order(StringComparer.OrdinalIgnoreCase), ", "), "."])
+                    : new("The schema added ", Name(added.Name), $" ({GroupText(added.GroupName)})."),
+                new("Add ", Name(added.Name)), "Leave it out");
             if (choice == SchemaPushChoice.Tracker) Decline(added);
             if (choice != SchemaPushChoice.Schema) return;
 
@@ -382,9 +388,11 @@ public static class SchemaPushPlanner
                     has ? SchemaPushChangeKind.DependencyAdded : SchemaPushChangeKind.DependencyRemoved,
                     owner.SourceName, false,
                     has
-                        ? $"In the schema, {owner.SourceName} depends on {targetName}; in this tracker it doesn't." +
-                          (needsTargetChoice ? $" Add or link {targetName} in this push to add the dependency." : "")
-                        : $"In the schema, {owner.SourceName} no longer depends on {targetName}.",
+                        ? new(["In the schema, ", Name(owner.SourceName), " depends on ", Name(targetName),
+                            "; in this tracker it doesn't.",
+                            .. needsTargetChoice ? new EntityNameTextPart[] { " Add or link ", Name(targetName),
+                                " in this push to add the dependency." } : []])
+                        : new("In the schema, ", Name(owner.SourceName), " no longer depends on ", Name(targetName), "."),
                     has ? "Add the dependency" : "Remove the dependency",
                     has ? "Leave it out" : "Keep the dependency");
                 if (target is null || choice is null) continue;
@@ -457,7 +465,7 @@ public static class SchemaPushPlanner
 
         /// <summary>Lists a change, and returns the choice made for it: null while it is undecided.</summary>
         private SchemaPushChoice? Decide(SchemaEntityId id, SchemaEntityId? dependency, SchemaPushChangeKind kind,
-            string entityName, bool conflict, string description, string useSchema, string keepTracker)
+            string entityName, bool conflict, EntityNameText description, EntityNameText useSchema, EntityNameText keepTracker)
         {
             SchemaPushChange change = new(_tracker.Id, _tracker.Name, id, dependency, kind, entityName, conflict,
                 description, useSchema, keepTracker);

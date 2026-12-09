@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
+using EntityTracker.Application;
 using EntityTracker.Application.Dependencies;
 using EntityTracker.Application.Lifecycle;
 using EntityTracker.Application.ManualCreation;
@@ -499,6 +500,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(HasSelectedEntity));
                 OnPropertyChanged(nameof(SelectedEntityName));
                 OnPropertyChanged(nameof(ArchiveConfirmationMessage));
+                OnPropertyChanged(nameof(ArchiveConfirmationText));
                 OnPropertyChanged(nameof(CanArchive));
                 OnPropertyChanged(nameof(CanEditProgress));
                 OnPropertyChanged(nameof(CanEditName));
@@ -521,6 +523,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(CanPurgeEntity));
                 OnPropertyChanged(nameof(CanConfirmPurge));
                 OnPropertyChanged(nameof(PurgeConfirmationMessage));
+                OnPropertyChanged(nameof(PurgeConfirmationText));
                 NotifyCommandsChanged();
             }
         }
@@ -825,18 +828,23 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
 
     public string SaveLabel => "Save changes";
 
-    public string ArchiveConfirmationMessage => CurrentEditPlan is null
-        ? string.Empty
-        : $"Archive '{CurrentEditPlan.Entity.SourceName}'? It will disappear from active views and dependency searches. " +
-          "Identity, group, assignment, progress, notes, and dependencies will be preserved. " +
-          "Entities that depend on it may become unresolved. You can restore it later from the Archived view. " +
-          "Unsaved edits will be discarded.";
+    public EntityNameText? ArchiveConfirmationText => CurrentEditPlan is null
+        ? null
+        : new("Archive '", EntityNameText.Name(CurrentEditPlan.Entity.SourceName),
+            "'? It will disappear from active views and dependency searches. " +
+            "Identity, group, assignment, progress, notes, and dependencies will be preserved. " +
+            "Entities that depend on it may become unresolved. You can restore it later from the Archived view. " +
+            "Unsaved edits will be discarded.");
 
-    public string PurgeConfirmationMessage => ArchivedDetails is null
-        ? string.Empty
-        : $"Permanently delete '{ArchivedDetails.Entity.SourceName}'? This cannot be undone. " +
-          "Its history, dependencies, and manual overrides will be deleted. Entities that reference it will retain " +
-          $"'{ArchivedDetails.Entity.SourceName}' as an unresolved dependency. Type the entity name to confirm.";
+    public EntityNameText? PurgeConfirmationText => ArchivedDetails is null
+        ? null
+        : new("Permanently delete '", EntityNameText.Name(ArchivedDetails.Entity.SourceName),
+            "'? This cannot be undone. Its history, dependencies, and manual overrides will be deleted. " +
+            "Entities that reference it will retain '", EntityNameText.Name(ArchivedDetails.Entity.SourceName),
+            "' as an unresolved dependency. Type the entity name to confirm.");
+
+    public string ArchiveConfirmationMessage => ArchiveConfirmationText?.PlainText ?? string.Empty;
+    public string PurgeConfirmationMessage => PurgeConfirmationText?.PlainText ?? string.Empty;
 
     public ICommand AddExistingCommand => _addExistingCommand;
 

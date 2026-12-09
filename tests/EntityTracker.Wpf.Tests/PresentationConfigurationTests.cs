@@ -894,14 +894,14 @@ public sealed class PresentationConfigurationTests
         ];
         XElement[] inlineCode = help.Descendants().Where(element =>
             element.Name.LocalName == "ContentControl" &&
-            (string?)element.Attribute("Style") == "{StaticResource HelpInlineCodeStyle}")
+            (string?)element.Attribute("Style") == "{StaticResource InlineCodeStyle}")
             .ToArray();
         Assert.All(tokens, token => Assert.Contains(inlineCode, code => (string?)code.Attribute("Content") == token));
         Assert.All(inlineCode, code => Assert.Equal("InlineUIContainer", code.Parent!.Name.LocalName));
 
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-        XElement codeStyle = help.Descendants().Single(element =>
-            (string?)element.Attribute(xaml + "Key") == "HelpInlineCodeStyle");
+        XElement codeStyle = LoadWpfXaml("Themes", "EntityTrackerTypography.xaml").Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "InlineCodeStyle");
         XElement background = Assert.Single(codeStyle.Descendants(), element => element.Name.LocalName == "Border");
         Assert.Equal("5,2", (string?)background.Attribute("Padding"));
         Assert.Equal("4", (string?)background.Attribute("CornerRadius"));
@@ -911,6 +911,28 @@ public sealed class PresentationConfigurationTests
         Assert.Equal("Press Ctrl+1 for Overview, Ctrl+2 for Dependency graph, or Ctrl+3 for Archived. Press F5 to refresh.",
             string.Concat(paragraph.Elements().Select(inline =>
                 (string?)inline.Attribute("Text") ?? (string?)Assert.Single(inline.Elements()).Attribute("Content"))));
+    }
+
+    [Fact]
+    public void SchemaReviewAndEntityConfirmationTextUsesTheSharedInlineRenderer()
+    {
+        (string view, string[] bindings)[] targets =
+        [
+            ("ProjectSchemasView.xaml",
+            [
+                "Change.DescriptionText", "Change.UseSchemaText", "Change.KeepTrackerText",
+                "SentenceText", "LabelText", "LockReasonText"
+            ]),
+            ("TrackerWorkspaceView.xaml", ["Editor.ArchiveConfirmationText", "Editor.PurgeConfirmationText"])
+        ];
+
+        foreach (var (view, bindings) in targets)
+        {
+            XDocument xaml = LoadWpfXaml("Views", view);
+            Assert.All(bindings, binding => Assert.Contains(xaml.Descendants(), element =>
+                element.Name.LocalName == "EntityNameTextBlock" &&
+                (string?)element.Attribute("EntityText") == $"{{Binding {binding}}}"));
+        }
     }
 
     [Fact]
