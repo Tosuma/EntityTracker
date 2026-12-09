@@ -196,7 +196,7 @@
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover from a sync problem" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="For authentication problems, repair credentials with command-line Git. If the working copy moved or its branch or upstream changed, restore it or unlink and relink the root. The Git repository card on the Project dashboard shows the last result." />
+                           Text="For authentication problems, repair credentials with command-line Git. If the working copy moved or its branch or upstream changed, restore it or unlink and relink the root. The Git repository card on the Project dashboard shows the last result; the buttons after its path copy the path or open the folder in File Explorer." />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Before applying incoming changes, EntityTracker backs up its database to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
                     Style="{StaticResource InlineCodeStyle}" Content="%LOCALAPPDATA%\EntityTracker\backups\v&lt;schema-version&gt;" /></InlineUIContainer><Run
