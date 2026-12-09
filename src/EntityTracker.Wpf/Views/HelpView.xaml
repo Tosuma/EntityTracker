@@ -3,14 +3,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls">
     <UserControl.Resources>
-        <Style x:Key="HelpTopicScrollStyle" TargetType="ScrollViewer">
-            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="CanContentScroll" Value="False" />
+        <Style x:Key="HelpInlineCodeStyle" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Border Padding="5,2" CornerRadius="4"
+                                Background="{DynamicResource Brush.Surface.Hover}">
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Consolas" TextWrapping="Wrap" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="HelpArticleStyle" TargetType="StackPanel">
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="MaxWidth" Value="720" />
+            <Setter Property="Margin" Value="0,0,16,0" />
         </Style>
         <Style x:Key="HelpTopicHeadingStyle" TargetType="TextBlock" BasedOn="{StaticResource SectionHeadingTextStyle}">
             <Setter Property="Margin" Value="0,0,0,8" />
@@ -25,148 +35,187 @@
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
 
+        <!-- Adjacent inlines preserve the spaces supplied by each Run. -->
+        <Style x:Key="HelpInlineParagraphStyle" TargetType="TextBlock" BasedOn="{StaticResource HelpParagraphStyle}">
+            <EventSetter Event="Loaded" Handler="OnInlineParagraphLoaded" />
+        </Style>
+
         <DataTemplate x:Key="GettingStartedTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Find a Project or Tracker" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Open Portfolio to find your Projects. Open a Project dashboard to see its Trackers and the Dashboard, Report, Developers, and Schemas tabs." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Open a Tracker to set the context for Overview, Dependency graph, and Archived. Check the Project and Tracker names in the header before you edit." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Find a Project or Tracker" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open Portfolio to find your Projects. Open a Project dashboard to see its Trackers and the Dashboard, Report, Developers, and Schemas tabs." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open a Tracker to set the context for Overview, Dependency graph, and Archived. Check the Project and Tracker names in the header before you edit." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Manage developers" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Open the Project’s Developers tab to add, edit, retire, or restore developers. An entity can have several responsible developers. Its details show who was responsible and when." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Manage developers" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open the Project’s Developers tab to add, edit, retire, or restore developers. An entity can have several responsible developers. Its details show who was responsible and when." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Check what changed in an update" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Open Settings › About › What’s new to see what an offered update brings or what changed since the version you last used." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Check what changed in an update" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open Settings › About › What’s new to see what an offered update brings or what changed since the version you last used." />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="TrackersTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Open a Tracker page" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Press Ctrl+1 for Overview, Ctrl+2 for Dependency graph, or Ctrl+3 for Archived. Press F5 to refresh." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose New entity in Overview or Dependency graph (Ctrl+N) to add an entity to the current Tracker. Press Ctrl+F to search. In the graph, press Enter to run the search." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Press Esc to close a dialog, menu, or details pane, or to leave a search box. Press Enter to accept a dialog’s default action." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Open a Tracker page" />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+1" /></InlineUIContainer><Run
+                    Text="&#32;for Overview,&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+2" /></InlineUIContainer><Run
+                    Text="&#32;for Dependency graph, or&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+3" /></InlineUIContainer><Run
+                    Text="&#32;for Archived. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="F5" /></InlineUIContainer><Run
+                    Text="&#32;to refresh." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Choose New entity in Overview or Dependency graph (" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+N" /></InlineUIContainer><Run
+                    Text=") to add an entity to the current Tracker. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+F" /></InlineUIContainer><Run
+                    Text="&#32;to search. In the graph, press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Text="&#32;to run the search." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
+                    Text="&#32;to close a dialog, menu, or details pane, or to leave a search box. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Text="&#32;to accept a dialog’s default action." /></TextBlock>
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Read status and blockers" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Set Development status as work progresses. Work status summarizes whether an entity is ready, waiting on dependencies, blocked, in progress, completed, or reconciled. Blockers lists unresolved and incomplete dependencies, even after work starts." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="% implemented counts entities whose development has finished at least once, including those now in rework. Point at the bar to see the breakdown. Select % implemented in Overview to filter the list." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Set an out-of-scope entity to Not relevant. It stays listed and is excluded from progress and dependency blockers. In progress and Reworking share a colour. The dependency graph also uses shapes to identify status." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Read status and blockers" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Set Development status as work progresses. Work status summarizes whether an entity is ready, waiting on dependencies, blocked, in progress, completed, or reconciled. Blockers lists unresolved and incomplete dependencies, even after work starts." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="% implemented counts entities whose development has finished at least once, including those now in rework. Point at the bar to see the breakdown. Select % implemented in Overview to filter the list." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Set an out-of-scope entity to Not relevant. It stays listed and is excluded from progress and dependency blockers. In progress and Reworking share a colour. The dependency graph also uses shapes to identify status." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Explore dependencies" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Select an entity to highlight its links. Ctrl+click adds to the selection. Double-click or press Enter to open details. The panel beside the graph shows what the selected entity depends on and what uses it. Press Tab to move into the panel." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Drag to pan. Scroll or press + and − to zoom. Press 0 to fit the graph and Esc to clear the selection." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Explore dependencies" />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Select an entity to highlight its links.&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+click" /></InlineUIContainer><Run
+                    Text="&#32;adds to the selection. Double-click or press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Text="&#32;to open details. The panel beside the graph shows what the selected entity depends on and what uses it. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Tab" /></InlineUIContainer><Run
+                    Text="&#32;to move into the panel." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Drag to pan. Scroll or press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="+" /></InlineUIContainer><Run
+                    Text="&#32;and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="−" /></InlineUIContainer><Run
+                    Text="&#32;to zoom. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="0" /></InlineUIContainer><Run
+                    Text="&#32;to fit the graph and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
+                    Text="&#32;to clear the selection." /></TextBlock>
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Archive or restore an entity" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Archive hides an entity from active work. Select it in Archived to restore it. The notice after archiving, restoring, or a bulk update offers Undo for 20 seconds. Undo leaves entities that changed in the meantime alone." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Archive or restore an entity" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Archive hides an entity from active work. Select it in Archived to restore it. The notice after archiving, restoring, or a bulk update offers Undo for 20 seconds. Undo leaves entities that changed in the meantime alone." />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="SchemasTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create and edit a schema" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Use the Schemas tab on the Project dashboard to define shared entities and their dependencies. Trackers record progress. In an open schema, use New entity or select an entity and choose Edit. A dependency on a new name adds that entity to the schema." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose a naming style when you create a schema or from its card menu later. It affects new names only. For example, snake_case saves Order line as order_line." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create and edit a schema" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Use the Schemas tab on the Project dashboard to define shared entities and their dependencies. Trackers record progress. In an open schema, use New entity or select an entity and choose Edit. A dependency on a new name adds that entity to the schema." />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Choose a naming style when you create a schema or from its card menu later. It affects new names only. For example,&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="snake_case" /></InlineUIContainer><Run
+                    Text="&#32;saves&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Order line" /></InlineUIContainer><Run
+                    Text="&#32;as&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="order_line" /></InlineUIContainer><Run
+                    Text="." /></TextBlock>
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Import a file" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose Import schema… to create a schema from a CSV or Excel file. To update an existing schema, open it and choose Import… instead." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Use an Entity column and, if needed, a Depends on column. The dialog shows an example before you choose a file. Names match regardless of naming style." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="A full import offers to remove entities missing from the file. A partial import keeps them. Review every proposed change before applying it. Cancel discards the import." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Import a file" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose Import schema… to create a schema from a CSV or Excel file. To update an existing schema, open it and choose Import… instead." />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Use an&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Entity" /></InlineUIContainer><Run
+                    Text="&#32;column and, if needed, a&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Depends on" /></InlineUIContainer><Run
+                    Text="&#32;column. The dialog shows an example before you choose a file. Names match regardless of naming style." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="A full import offers to remove entities missing from the file. A partial import keeps them. Review every proposed change before applying it. Cancel discards the import." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create or update a Tracker from a schema" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="In Create tracker, choose From schema. Later, open the schema and choose Push to trackers. For each change, choose Use schema or Keep tracker, or leave it undecided for a later push. To make a Tracker independent, choose Detach from schema from its card menu." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create or update a Tracker from a schema" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="In Create tracker, choose From schema. Later, open the schema and choose Push to trackers. For each change, choose Use schema or Keep tracker, or leave it undecided for a later push. To make a Tracker independent, choose Detach from schema from its card menu." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Convert a Tracker used as a copy source" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose Convert to schema… from the source Tracker’s card menu. Its copies link to the new schema and keep their progress. The source Tracker goes to the recycle bin." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Convert a Tracker used as a copy source" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose Convert to schema… from the source Tracker’s card menu. Its copies link to the new schema and keep their progress. The source Tracker goes to the recycle bin." />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="ReportsAndExportsTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Share a Project report" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Open the Project’s Report tab and select the Trackers to include. The report explains the progress figures and lists the entities for those Trackers. Export it as one offline web page." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose the client version to omit internal notes and developer names. Use the team version for internal sharing." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Share a Project report" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open the Project’s Report tab and select the Trackers to include. The report explains the progress figures and lists the entities for those Trackers. Export it as one offline web page." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose the client version to omit internal notes and developer names. Use the team version for internal sharing." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Export a spreadsheet or chart" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="In Tracker Overview, choose Export (Ctrl+E) to save the entity list as a spreadsheet. The file includes internal notes and developer names." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Use the controls on a progress chart to copy it or save it as an image." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Export a spreadsheet or chart" />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="In Tracker Overview, choose Export (" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+E" /></InlineUIContainer><Run
+                    Text=") to save the entity list as a spreadsheet. The file includes internal notes and developer names." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Use the controls on a progress chart to copy it or save it as an image." />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="RecycleBinTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover a Project, Tracker, or schema" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose Recycle from the item’s menu to hide it. Open Recycle bins from Portfolio, or Recycle bin… from the Project dashboard menu, and choose Restore for the item." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Entities have a separate archive. Open Archived in the Tracker to restore an entity." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover a Project, Tracker, or schema" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose Recycle from the item’s menu to hide it. Open Recycle bins from Portfolio, or Recycle bin… from the Project dashboard menu, and choose Restore for the item." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Entities have a separate archive. Open Archived in the Tracker to restore an entity." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Permanently delete a recycled item" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose Permanently delete in the recycle bin, review the data listed for removal, and type the item’s exact name. Permanent deletion cannot be undone." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Permanently delete a recycled item" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose Permanently delete in the recycle bin, review the data listed for removal, and type the item’s exact name. Permanent deletion cannot be undone." />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="GitSyncTopic">
-            <ScrollViewer Style="{StaticResource HelpTopicScrollStyle}">
-                <StackPanel Style="{StaticResource HelpArticleStyle}">
-                    <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Connect a Project to Git" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Install Git and prepare one dedicated working copy per Project. Outside EntityTracker, clone or initialize the repository, check out a branch, and configure your Git identity, remote, upstream, and credentials." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Choose Import project on Portfolio or Link repository on the Project dashboard. Select the clean repository root." />
+            <StackPanel Style="{StaticResource HelpArticleStyle}">
+                <TextBlock Style="{StaticResource HelpTopicHeadingStyle}" Text="{Binding}" />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Connect a Project to Git" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Install Git and prepare one dedicated working copy per Project. Outside EntityTracker, clone or initialize the repository, check out a branch, and configure your Git identity, remote, upstream, and credentials." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Choose Import project on Portfolio or Link repository on the Project dashboard. Select the clean repository root." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Sync and resolve changes" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Automatic sync checks linked Projects after startup and at the interval in Settings › Sync. It waits while an edit is unfinished. Use Sync now to review conflicts or approve outbound deletions." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="When you close EntityTracker with pending changes, it tries to sync them. Choose Close without syncing to skip that attempt. If sync fails, the app stays open and explains why." />
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Sync and resolve changes" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Automatic sync checks linked Projects after startup and at the interval in Settings › Sync. It waits while an edit is unfinished. Use Sync now to review conflicts or approve outbound deletions." />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="When you close EntityTracker with pending changes, it tries to sync them. Choose Close without syncing to skip that attempt. If sync fails, the app stays open and explains why." />
 
-                    <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover from a sync problem" />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="For authentication problems, repair credentials with command-line Git. If the working copy moved or its branch or upstream changed, restore it or unlink and relink the root. The Git repository card on the Project dashboard shows the last result." />
-                    <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                               Text="Before applying incoming changes, EntityTracker backs up its database to %LOCALAPPDATA%\EntityTracker\backups\v&lt;schema-version&gt;. Before you restore a backup, close the app and copy the current database and repository." />
-                </StackPanel>
-            </ScrollViewer>
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover from a sync problem" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="For authentication problems, repair credentials with command-line Git. If the working copy moved or its branch or upstream changed, restore it or unlink and relink the root. The Git repository card on the Project dashboard shows the last result." />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Before applying incoming changes, EntityTracker backs up its database to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource HelpInlineCodeStyle}" Content="%LOCALAPPDATA%\EntityTracker\backups\v&lt;schema-version&gt;" /></InlineUIContainer><Run
+                    Text=". Before you restore a backup, close the app and copy the current database and repository." /></TextBlock>
+            </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -183,8 +232,10 @@
         <ListBox x:Name="HelpTopicList" Grid.Row="1" Margin="0,0,20,0" VerticalAlignment="Top"
                  Background="Transparent" BorderThickness="0"
                  AutomationProperties.Name="Help topics"
+                 AutomationProperties.HelpText="Use Page Up and Page Down to scroll the article."
                  ItemContainerStyle="{StaticResource NavigationListItemStyle}"
-                 SelectedIndex="0" SelectedValuePath="Tag">
+                 SelectedIndex="0" SelectedValuePath="Tag"
+                 SelectionChanged="OnTopicSelectionChanged" PreviewKeyDown="OnTopicPreviewKeyDown">
             <ListBoxItem Content="Getting started" Tag="{StaticResource GettingStartedTopic}" />
             <ListBoxItem Content="Trackers" Tag="{StaticResource TrackersTopic}" />
             <ListBoxItem Content="Schemas" Tag="{StaticResource SchemasTopic}" />
@@ -192,8 +243,11 @@
             <ListBoxItem Content="Recycle bin" Tag="{StaticResource RecycleBinTopic}" />
             <ListBoxItem Content="Git sync" Tag="{StaticResource GitSyncTopic}" />
         </ListBox>
-        <ContentControl Grid.Row="1" Grid.Column="1"
-                        Content="{Binding SelectedItem.Content, ElementName=HelpTopicList}"
-                        ContentTemplate="{Binding SelectedValue, ElementName=HelpTopicList}" />
+        <ScrollViewer x:Name="HelpArticleScrollViewer" Grid.Row="1" Grid.Column="1"
+                      Focusable="False" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+            <ContentPresenter Content="{Binding SelectedItem.Content, ElementName=HelpTopicList}"
+                              ContentTemplate="{Binding SelectedValue, ElementName=HelpTopicList}" />
+        </ScrollViewer>
     </Grid>
 </UserControl>

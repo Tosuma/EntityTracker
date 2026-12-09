@@ -191,8 +191,9 @@ Destructive actions require confirmation where the workflow already calls for it
 - Page headers: every page starts with `PageHeader`: a title or, for a breadcrumb, `Heading`; optional
   `Tabs` and a description; and the toolbar as its child, in a `WrapPanel` with `PageToolbarStyle`.
 - Help uses the same topic list as Settings and opens on Getting started. Topic headings and short
-  task sections make the articles scannable. Each article scrolls independently and names shortcuts
-  beside the relevant action.
+  task sections make the articles scannable. Use inline monospace with a padded, rounded, theme-aware background
+  for paths, schema examples, file column names, and keyboard shortcuts. Keep keyboard focus on the
+  topic list. Page Up and Page Down scroll the article from there.
 - Tabs: `TextTabControlStyle` and `TextTabItemStyle` put text tabs on a line across the page, with a short bar
   under the selected tab. A tab keeps the room of its bold label, so selecting one doesn't move the others.
 - Text roles: page headings use `PageHeadingTextStyle`, section headings `SectionHeadingTextStyle` (one size on

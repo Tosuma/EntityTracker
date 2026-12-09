@@ -864,15 +864,53 @@ public sealed class PresentationConfigurationTests
             items.Select(item => (string?)item.Attribute("Tag")));
         Assert.All(articles, article =>
         {
-            Assert.Equal("ScrollViewer", Assert.Single(article.Elements()).Name.LocalName);
+            Assert.Equal("StackPanel", Assert.Single(article.Elements()).Name.LocalName);
             Assert.Contains(article.Descendants(), heading =>
                 (string?)heading.Attribute("Style") == "{StaticResource HelpTopicHeadingStyle}" &&
                 (string?)heading.Attribute("Text") == "{Binding}");
         });
 
-        XElement reader = help.Descendants().Single(element => element.Name.LocalName == "ContentControl");
+        XElement scrollViewer = help.Descendants().Single(element => element.Name.LocalName == "ScrollViewer");
+        Assert.Equal("False", (string?)scrollViewer.Attribute("Focusable"));
+        Assert.Equal("False", (string?)scrollViewer.Attribute("CanContentScroll"));
+        Assert.NotNull(topicList.Attribute("PreviewKeyDown"));
+
+        XElement reader = Assert.Single(scrollViewer.Elements());
+        Assert.Equal("ContentPresenter", reader.Name.LocalName);
         Assert.Equal("{Binding SelectedValue, ElementName=HelpTopicList}", (string?)reader.Attribute("ContentTemplate"));
         Assert.Equal("{Binding SelectedItem.Content, ElementName=HelpTopicList}", (string?)reader.Attribute("Content"));
+    }
+
+    [Fact]
+    public void HelpDistinguishesLiteralPathsSchemaValuesAndKeysFromBodyText()
+    {
+        XDocument help = LoadWpfXaml("Views", "HelpView.xaml");
+        string[] tokens =
+        [
+            @"%LOCALAPPDATA%\EntityTracker\backups\v<schema-version>",
+            "snake_case", "Order line", "order_line", "Entity", "Depends on",
+            "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+N", "Ctrl+F", "Ctrl+E", "Ctrl+click",
+            "F5", "Esc", "Enter", "Tab", "+", "−", "0"
+        ];
+        XElement[] inlineCode = help.Descendants().Where(element =>
+            element.Name.LocalName == "ContentControl" &&
+            (string?)element.Attribute("Style") == "{StaticResource HelpInlineCodeStyle}")
+            .ToArray();
+        Assert.All(tokens, token => Assert.Contains(inlineCode, code => (string?)code.Attribute("Content") == token));
+        Assert.All(inlineCode, code => Assert.Equal("InlineUIContainer", code.Parent!.Name.LocalName));
+
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement codeStyle = help.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "HelpInlineCodeStyle");
+        XElement background = Assert.Single(codeStyle.Descendants(), element => element.Name.LocalName == "Border");
+        Assert.Equal("5,2", (string?)background.Attribute("Padding"));
+        Assert.Equal("4", (string?)background.Attribute("CornerRadius"));
+
+        XElement shortcut = inlineCode.Single(code => (string?)code.Attribute("Content") == "Ctrl+1");
+        XElement paragraph = Assert.IsType<XElement>(shortcut.Parent?.Parent);
+        Assert.Equal("Press Ctrl+1 for Overview, Ctrl+2 for Dependency graph, or Ctrl+3 for Archived. Press F5 to refresh.",
+            string.Concat(paragraph.Elements().Select(inline =>
+                (string?)inline.Attribute("Text") ?? (string?)Assert.Single(inline.Elements()).Attribute("Content"))));
     }
 
     [Fact]
