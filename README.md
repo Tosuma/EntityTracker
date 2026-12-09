@@ -148,7 +148,8 @@ second press, **Confirm cancel**, since the Project is then not imported.
 ![The Git name and email dialog after pressing Cancel once: Confirm cancel, and a line saying the Project won't be imported](images/light/git-identity-confirm-cancel.png)
 
 The Project dashboard shows the linked repository, checked-out branch, upstream, current sync
-state, last result, and the latest sync duration for this session. **Sync now** fetches
+state, last result, and the latest sync duration for this session. The buttons beside the
+repository's path copy it to the clipboard and open the folder in File Explorer. **Sync now** fetches
 and applies upstream changes, merges independent Project edits,
 and asks you to review competing changes before committing and pushing. It waits for an unfinished
 edit to be saved or closed before applying incoming data. A checkout without an upstream keeps
