@@ -24,11 +24,10 @@ dotnet restore EntityTracker.slnx
 ```
 
 The coding-agent instructions (`AGENTS.md`, which `CLAUDE.md` imports) and skills (`.agents/skills/`)
-are shared by Claude Code and Codex. `.claude/skills` is a Git symlink to `.agents/skills`, so clone
-with symbolic links enabled: turn on Windows Developer Mode (or use an elevated shell) and run
-`git config --global core.symlinks true` before cloning, or `git config core.symlinks true` and
-`git checkout -- .claude` afterwards. Without that, the link checks out as a one-line text file and
-Claude Code finds no skills.
+are shared by Claude Code and Codex. Codex reads the skills from `.agents/skills`; Claude Code reads
+`.claude/skills`, a tracked copy of it, so a plain clone works without Windows symlink support. Edit
+`.agents/skills`, then run `scripts/Sync-AgentSkills.ps1` and commit both folders. `AgentSkillsTests`
+fails while the copy differs.
 
 ## Build the complete solution
 

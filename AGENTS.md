@@ -1,8 +1,9 @@
 # Agent instructions
 
 These instructions are shared by Claude Code (through `CLAUDE.md`, which imports this file) and Codex.
-The skills live in `.agents/skills/`; `.claude/skills` is a symlink to that folder, so both agents use
-the same files. Edit them in one place only.
+The skills live in `.agents/skills/`, where Codex reads them. Claude Code reads `.claude/skills/`, a
+tracked copy of that folder. Edit `.agents/skills/` only, then run `scripts/Sync-AgentSkills.ps1` and
+commit both folders; a test fails while they differ.
 
 ## The application
 
@@ -71,9 +72,8 @@ for.
 - **GitHub CLI.** `gh` is installed at `C:\Program Files\GitHub CLI`. In PowerShell, refresh `PATH` first:
   `$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')`.
   In Git Bash, add `/c/Program Files/GitHub CLI` to `PATH`.
-- **Symlinks.** `.claude/skills` is a Git symlink. The clone needs `core.symlinks=true` and Windows
-  symlink support (Developer Mode or an elevated shell); otherwise the link checks out as a small text
-  file.
+- **Skills copy.** `.claude/skills` is a plain copy of `.agents/skills`, not a symlink, so a clone needs
+  no symlink support. After editing a skill, run `scripts/Sync-AgentSkills.ps1` with PowerShell.
 
 ## Choosing for the user
 
