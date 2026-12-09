@@ -955,11 +955,13 @@ public sealed class PresentationConfigurationTests
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
         XElement schemaTopic = help.Descendants().Single(element =>
             (string?)element.Attribute(xaml + "Key") == "SchemasTopic");
-        Assert.Contains("Import schema…", schemaTopic.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Import schema", schemaTopic.ToString(), StringComparison.Ordinal);
         Assert.Contains("Import project", helpText, StringComparison.Ordinal);
-        XElement fileInstructions = Assert.Single(help.Descendants(), element =>
-            ((string?)element.Attribute("Text"))?.Contains("CSV", StringComparison.Ordinal) == true);
-        Assert.Contains(schemaTopic, fileInstructions.Ancestors());
+        // Importing and exporting a schema file are both explained there, and nowhere else.
+        XElement[] fileInstructions = help.Descendants().Where(element =>
+            ((string?)element.Attribute("Text"))?.Contains("CSV", StringComparison.Ordinal) == true).ToArray();
+        Assert.Equal(2, fileInstructions.Length);
+        Assert.All(fileInstructions, element => Assert.Contains(schemaTopic, element.Ancestors()));
     }
 
     [Fact]
@@ -2184,6 +2186,42 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void SchemaExport_IsOfferedBesideImportInTheEditor_AsAnExcelOrCsvChoice()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument page = LoadWpfXaml("Views", "ProjectSchemasView.xaml");
+        XElement Named(string name) => Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(x + "Name") == name);
+
+        // Export comes just before Import, as on the Overview: a secondary button that opens a menu.
+        XElement export = Named("SchemaExportButton");
+        Assert.Equal(("{StaticResource SecondaryButtonStyle}", "Export schema", "OnSchemaExportButtonClick"),
+            ((string?)export.Attribute("Style"), (string?)export.Attribute("AutomationProperties.Name"),
+                (string?)export.Attribute("Click")));
+        Assert.Equal("{Binding DataContext.CanExport, ElementName=SchemasRoot, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)export.Attribute("Visibility"));
+        XElement label = Assert.Single(export.Elements());
+        Assert.Equal(("Icon.ArrowExportUp", "Export"),
+            ((string?)label.Attribute("IconKey"), (string?)label.Attribute("Text")));
+        XElement popup = Named("SchemaExportPopup");
+        Assert.Equal(("SchemaExportPopup", "ImportIntoSchemaButton"),
+            ((string?)export.ElementsAfterSelf().First().Attribute(x + "Name"),
+                (string?)popup.ElementsAfterSelf().First().Attribute(x + "Name")));
+        Assert.Equal(("{Binding DataContext, ElementName=SchemasRoot}", "False"),
+            ((string?)popup.Attribute("DataContext"), (string?)popup.Attribute("StaysOpen")));
+        Assert.Equal(
+            [
+                ("Excel workbook (.xlsx)", "{x:Static schemas:SchemaExportFormat.Excel}"),
+                ("CSV file (.csv)", "{x:Static schemas:SchemaExportFormat.Csv}")
+            ],
+            popup.Descendants().Where(static element => element.Name.LocalName == "Button")
+                .Select(static button => ((string?)button.Attribute("Content"),
+                    (string?)button.Attribute("CommandParameter"))));
+        Assert.All(popup.Descendants().Where(static element => element.Name.LocalName == "Button"),
+            static button => Assert.Equal("{Binding ExportCommand}", (string?)button.Attribute("Command")));
+    }
+
+    [Fact]
     public void SchemaImport_IsOfferedOnTheListAndInTheEditor_AndReviewedInALargeDialog()
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -2193,12 +2231,16 @@ public sealed class PresentationConfigurationTests
 
         // Import comes before Create schema and New entity, as the secondary choice.
         XElement importSchema = Named("ImportSchemaButton");
-        Assert.Equal(("Import schema…", "{StaticResource SecondaryButtonStyle}", "CreateSchemaButton"),
-            ((string?)importSchema.Attribute("Content"), (string?)importSchema.Attribute("Style"),
+        Assert.Equal(("{StaticResource SecondaryButtonStyle}", "CreateSchemaButton"),
+            ((string?)importSchema.Attribute("Style"),
                 (string?)importSchema.ElementsAfterSelf().First().Attribute(x + "Name")));
         XElement importInto = Named("ImportIntoSchemaButton");
         Assert.Equal(("{Binding DataContext.ImportIntoSchemaCommand, ElementName=SchemasRoot}", "NewSchemaEntityButton"),
             ((string?)importInto.Attribute("Command"), (string?)importInto.ElementsAfterSelf().First().Attribute(x + "Name")));
+        // Both say what they do with the Arrow import icon.
+        Assert.Equal([("Icon.ArrowImport", "Import schema"), ("Icon.ArrowImport", "Import")],
+            new[] { importSchema, importInto }.Select(static button => Assert.Single(button.Elements()))
+                .Select(static label => ((string?)label.Attribute("IconKey"), (string?)label.Attribute("Text"))));
 
         // The dialog sits over the page and its other dialogs, except the entity dialog it never opens with.
         XElement dialog = Named("SchemaImportDialog");
@@ -2434,6 +2476,28 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == Path.GetFileNameWithoutExtension(view));
         Assert.Contains(LoadWpfXaml("MainWindow.xaml").Descendants(), static element =>
             element.Name.LocalName == "InAppDialogsView" && (string?)element.Attribute("DataContext") == "{Binding Dialogs}");
+    }
+
+    [Fact]
+    public void ButtonLabels_NeverEndInAnEllipsis_WhileMenuItemsMayOpenDialogsWithOne()
+    {
+        string wpf = Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf");
+        XElement[] elements = Directory.GetFiles(wpf, "*.xaml", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                  !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .SelectMany(static file => XDocument.Load(file).Descendants())
+            .ToArray();
+        string[] buttonLabels = elements
+            .Where(static element => element.Name.LocalName.EndsWith("Button", StringComparison.Ordinal))
+            .SelectMany(static button => new[] { (string?)button.Attribute("Content") }
+                .Concat(button.Descendants().Select(static child => (string?)child.Attribute("Text"))))
+            .OfType<string>()
+            .ToArray();
+
+        Assert.NotEmpty(buttonLabels);
+        Assert.DoesNotContain(buttonLabels, static label => label.EndsWith('…') || label.EndsWith("...", StringComparison.Ordinal));
+        Assert.Contains(elements, static element =>
+            element.Name.LocalName == "MenuItem" && ((string?)element.Attribute("Header"))?.EndsWith('…') == true);
     }
 
     [Fact]

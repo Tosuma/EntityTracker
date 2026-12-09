@@ -165,6 +165,9 @@ internal static class ScreenshotServiceProviderFactory
         services.AddSingleton<ScreenshotSchemaImportFiles>();
         services.AddSingleton<ISchemaImportFilePicker>(static provider =>
             provider.GetRequiredService<ScreenshotSchemaImportFiles>());
+        services.AddSingleton<EntityTracker.Application.Schemas.ISchemaExportFileWriter,
+            EntityTracker.Infrastructure.Schemas.SchemaExportFileWriter>();
+        services.AddSingleton<ISchemaExportFilePicker, ScreenshotSchemaExportFiles>();
         services.AddSingleton<CatalogNameValidationService>();
         services.AddSingleton<PortfolioQueryService>();
         services.AddSingleton<ProjectEntityComparisonQueryService>();
@@ -193,6 +196,13 @@ internal sealed class ScreenshotSchemaImportFiles : ISchemaImportFilePicker
         NextPath = null;
         return path;
     }
+}
+
+/// <summary>Opens no save dialog while screenshots are taken: every export is cancelled.</summary>
+internal sealed class ScreenshotSchemaExportFiles : ISchemaExportFilePicker
+{
+    public string? SelectPath(EntityTracker.Application.Schemas.SchemaExportFormat format, string suggestedFileName) =>
+        null;
 }
 
 /// <summary>Never opens dialogs or a browser while screenshots are taken.</summary>

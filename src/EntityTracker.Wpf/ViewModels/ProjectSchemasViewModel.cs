@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
 using EntityTracker.Application.Schemas;
 using EntityTracker.Domain;
+using EntityTracker.Infrastructure.Configuration;
 using EntityTracker.Wpf.Commands;
 using EntityTracker.Wpf.Services;
 
@@ -34,14 +36,25 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
     private readonly NotificationCenter? _notifications;
     private readonly Func<string, bool>? _confirmDiscard;
     private readonly ILogger _logger;
+    private readonly ISchemaExportFileWriter? _exportWriter;
+    private readonly ISchemaExportFilePicker? _exportFiles;
+    private readonly Func<OverviewCsvSeparator>? _csvSeparator;
+    private readonly AsyncCommand<SchemaExportFormat> _exportCommand;
     private SchemaEditorViewModel? _editor;
     private bool _isLoading;
+    private bool _isExporting;
 
     public ProjectSchemasViewModel(Project project, SchemaManagementService management,
         SchemaEditingService editing, CatalogManagementViewModel catalog, NotificationCenter? notifications = null,
         Func<string, bool>? confirmDiscard = null, ILogger? logger = null, SchemaTrackerService? trackers = null,
-        SchemaImportViewModel? import = null)
+        SchemaImportViewModel? import = null, ISchemaExportFileWriter? exportWriter = null,
+        ISchemaExportFilePicker? exportFiles = null, Func<OverviewCsvSeparator>? csvSeparator = null)
     {
+        _exportWriter = exportWriter;
+        _exportFiles = exportFiles;
+        _csvSeparator = csvSeparator;
+        _exportCommand = new AsyncCommand<SchemaExportFormat>(ExportAsync,
+            _ => CanExport && Editor is not null && !_isExporting);
         Import = import;
         if (import is not null)
         {
@@ -94,6 +107,7 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsEditing));
             OnPropertyChanged(nameof(IsListing));
             OnPropertyChanged(nameof(IsDialogOpen));
+            _exportCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -106,6 +120,12 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
     public SchemaImportViewModel? Import { get; }
 
     public bool CanImport => Import is not null;
+
+    /// <summary>Whether the open schema can be exported to a file; false where exporting isn't offered.</summary>
+    public bool CanExport => _exportWriter is not null && _exportFiles is not null;
+
+    /// <summary>Exports the open schema as an Excel or CSV file that schema import reads.</summary>
+    public ICommand ExportCommand => _exportCommand;
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -178,6 +198,47 @@ public sealed class ProjectSchemasViewModel : INotifyPropertyChanged
     }
 
     public void CloseEditor() => Editor = null;
+
+    private async Task ExportAsync(SchemaExportFormat format)
+    {
+        if (_exportWriter is null || _exportFiles is null || Editor is not { } editor || _isExporting) return;
+        string extension = format == SchemaExportFormat.Excel ? "xlsx" : "csv";
+        string? path = _exportFiles.SelectPath(format, $"{FileNameFor(editor.SchemaName)}.{extension}");
+        if (path is null) return;
+        IReadOnlyList<SchemaExportRow> rows = SchemaExportRows.From(editor.Content);
+        char delimiter = _csvSeparator?.Invoke() == OverviewCsvSeparator.Comma ? ',' : ';';
+        _isExporting = true;
+        _exportCommand.NotifyCanExecuteChanged();
+        NotificationItem? notice = _notifications?.BeginProgress("Schema export",
+            $"Writing {editor.SchemaName} to {extension.ToUpperInvariant()}…");
+        try
+        {
+            await _exportWriter.WriteAsync(path, format, rows, delimiter);
+            string entities = rows.Count == 1 ? "1 entity" : $"{rows.Count} entities";
+            if (notice is not null)
+                _notifications!.Complete(notice, $"Exported {entities} to {Path.GetFileName(path)}.");
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Schema export failed");
+            if (notice is not null)
+                _notifications!.Complete(notice, "Schema export failed. Check the destination and try again.",
+                    NotificationKind.Failure);
+        }
+        finally
+        {
+            _isExporting = false;
+            _exportCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>The schema's name as a file name: characters Windows doesn't allow become "-".</summary>
+    internal static string FileNameFor(string schemaName)
+    {
+        char[] invalid = Path.GetInvalidFileNameChars();
+        string name = new string(schemaName.Select(c => invalid.Contains(c) ? '-' : c).ToArray()).Trim(' ', '.');
+        return name.Length == 0 ? "Schema" : name;
+    }
 
     /// <summary>After an import the schema it went into is opened, or read again when it is open.</summary>
     private async void OnImported(object? sender, SchemaId schemaId)

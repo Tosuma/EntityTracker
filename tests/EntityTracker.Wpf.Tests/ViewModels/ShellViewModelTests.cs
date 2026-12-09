@@ -1910,6 +1910,69 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
+    public async Task SchemaExport_WritesTheOpenSchemaAsAFileImportReads_AndReportsTheOutcome()
+    {
+        string folder = Directory.CreateTempSubdirectory("entitytracker-export-").FullName;
+        try
+        {
+            await using ShellHarness harness = await ShellHarness.CreateAsync();
+            Schema schema = await harness.SchemaManagement.CreateAsync(harness.DefaultProject.Id, "Core: model");
+            Assert.True((await harness.SchemaEditing.SaveEntityAsync(schema.Id,
+                new SchemaEntityEdit(null, "Order", "Sales", ["Customer"]))).Succeeded);
+
+            // Without a writer and a file picker, export isn't offered.
+            using (ShellViewModel plain = harness.CreateShell(new EntityTrackerSettings(
+                       lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true)))
+            {
+                await plain.InitializeAsync();
+                Assert.True(await plain.NavigateAsync(ShellDestination.Schemas));
+                Assert.False(plain.SchemasPage!.CanExport);
+            }
+
+            string written = Path.Combine(folder, "core.xlsx");
+            string unreachable = Path.Combine(folder, "missing", "core.csv");
+            QueuedExportFiles files = new(null, written, unreachable);
+            using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
+                    lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true),
+                schemaExportFiles: files);
+            await shell.InitializeAsync();
+            Assert.True(await shell.NavigateAsync(ShellDestination.Schemas));
+            ProjectSchemasViewModel page = shell.SchemasPage!;
+            Assert.True(page.CanExport);
+            // Only an open schema is exported.
+            Assert.False(page.ExportCommand.CanExecute(SchemaExportFormat.Excel));
+            await page.OpenAsync(schema.Id);
+            Assert.True(page.ExportCommand.CanExecute(SchemaExportFormat.Excel));
+
+            // Cancelling the save dialog writes nothing and says nothing.
+            page.ExportCommand.Execute(SchemaExportFormat.Excel);
+            Assert.Equal((SchemaExportFormat.Excel, "Core- model.xlsx"), Assert.Single(files.Requests));
+            Assert.DoesNotContain(shell.Notifications.Items, static item => item.Title == "Schema export");
+
+            page.ExportCommand.Execute(SchemaExportFormat.Excel);
+            await WaitUntilAsync(() => Task.FromResult(shell.Notifications.Items.Any(static item =>
+                item.Title == "Schema export" && item.Kind == NotificationKind.Success)));
+            Assert.Contains(shell.Notifications.Items, static item =>
+                item.Title == "Schema export" && item.Message == "Exported 2 entities to core.xlsx.");
+            SchemaImportFile file = await harness.SchemaImport.ReadAsync(written);
+            Assert.Equal(["Customer:", "Order:Customer"],
+                file.Rows.Select(static row => $"{row.Name}:{string.Join("|", row.DependencyNames!)}"));
+
+            page.ExportCommand.Execute(SchemaExportFormat.Csv);
+            Assert.Equal((SchemaExportFormat.Csv, "Core- model.csv"), files.Requests[^1]);
+            await WaitUntilAsync(() => Task.FromResult(shell.Notifications.Items.Any(static item =>
+                item.Title == "Schema export" && item.Kind == NotificationKind.Failure)));
+            Assert.Contains(shell.Notifications.Items, static item => item.Kind == NotificationKind.Failure &&
+                item.Message == "Schema export failed. Check the destination and try again.");
+            Assert.True(page.ExportCommand.CanExecute(SchemaExportFormat.Csv));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SchemaImport_CreatesASchemaFromAFile_ThenReviewsAFullImportChangeByChange()
     {
         string folder = Directory.CreateTempSubdirectory("entitytracker-import-").FullName;
@@ -1940,11 +2003,11 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 // The dialog opens first, with the format, and the file is chosen from it.
                 page.ImportSchemaCommand.Execute(null);
                 Assert.True(import.IsOptionsStep);
-                Assert.Equal(("No file chosen", "Choose file…", false), (import.FileText, import.ChooseFileLabel, import.CanContinue));
+                Assert.Equal(("No file chosen", "Choose file", false), (import.FileText, import.ChooseFileLabel, import.CanContinue));
                 import.ChooseFileCommand.Execute(null);
                 await WaitUntilAsync(() => import.HasFile);
                 Assert.Equal(["*.csv", "*.xlsx"], files.Patterns);
-                Assert.Equal(("Sales model.csv", "Choose another file…"), (import.FileText, import.ChooseFileLabel));
+                Assert.Equal(("Sales model.csv", "Choose another file"), (import.FileText, import.ChooseFileLabel));
                 Assert.True(page.IsDialogOpen);
                 Assert.True(import.IsNewSchema);
                 Assert.Equal(("Import schema", "Sales model", "Create schema"),
@@ -2413,7 +2476,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
             IContextDiscardConfirmation confirmation,
             DependencyGraphSettingsViewModel? graphSettings = null,
             ProjectAutoSyncService? autoSync = null,
-            ISchemaImportFilePicker? schemaImportFiles = null) => new(
+            ISchemaImportFilePicker? schemaImportFiles = null,
+            ISchemaExportFilePicker? schemaExportFiles = null) => new(
                 _projects,
                 _trackers,
                 _dashboardFactory,
@@ -2435,7 +2499,11 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 schemaEditing: SchemaEditing,
                 schemaTrackers: SchemaTrackers,
                 schemaImport: schemaImportFiles is null ? null : SchemaImport,
-                schemaImportFiles: schemaImportFiles);
+                schemaImportFiles: schemaImportFiles,
+                schemaExportWriter: schemaExportFiles is null
+                    ? null
+                    : new EntityTracker.Infrastructure.Schemas.SchemaExportFileWriter(),
+                schemaExportFiles: schemaExportFiles);
 
         public Task<ProjectDeveloper> CreateDeveloperAsync(string initials) =>
             _developers.CreateAsync(DefaultProject.Id, initials);
@@ -2485,6 +2553,19 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                     await Task.Delay(100);
                 }
             }
+        }
+    }
+
+    private sealed class QueuedExportFiles(params string?[] paths) : ISchemaExportFilePicker
+    {
+        private readonly Queue<string?> _paths = new(paths);
+
+        public List<(SchemaExportFormat Format, string SuggestedName)> Requests { get; } = [];
+
+        public string? SelectPath(SchemaExportFormat format, string suggestedFileName)
+        {
+            Requests.Add((format, suggestedFileName));
+            return _paths.Count > 0 ? _paths.Dequeue() : null;
         }
     }
 

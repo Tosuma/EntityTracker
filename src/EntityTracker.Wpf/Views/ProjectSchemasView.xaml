@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="clr-namespace:EntityTracker.Wpf.ViewModels"
              xmlns:views="clr-namespace:EntityTracker.Wpf.Views"
-             xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls">
+             xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls"
+             xmlns:schemas="clr-namespace:EntityTracker.Application.Schemas;assembly=EntityTracker.Application">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Style TargetType="DataGrid" BasedOn="{StaticResource EntityTrackerDataGridStyle}" />
@@ -22,9 +23,12 @@
                                  Description="A schema lists which entities exist in this project and how they depend on each other. It holds no progress: trackers keep their own statuses, notes and developers.">
                 <WrapPanel Style="{StaticResource PageToolbarStyle}">
                     <Button x:Name="ImportSchemaButton" Margin="0,0,8,0" Command="{Binding ImportSchemaCommand}"
-                            Content="Import schema…" ToolTip="Make a schema from a CSV or Excel file"
+                            ToolTip="Make a schema from a CSV or Excel file"
+                            AutomationProperties.Name="Import schema"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            Visibility="{Binding CanImport, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Visibility="{Binding CanImport, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <controls:IconLabel IconKey="Icon.ArrowImport" Text="Import schema" />
+                    </Button>
                     <Button x:Name="CreateSchemaButton" Command="{Binding CreateSchemaCommand}" Content="Create schema"
                             Style="{StaticResource PrimaryButtonStyle}" />
                 </WrapPanel>
@@ -141,11 +145,54 @@
                     <Button x:Name="FitSchemaGraphButton" Margin="0,0,8,0" Command="{Binding Graph.FitToViewCommand}"
                             Content="Fit to view" Style="{StaticResource SecondaryButtonStyle}"
                             Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <!-- Export writes the file Import reads: an Entity column and a Depends on column. -->
+                    <Button x:Name="SchemaExportButton" Margin="0,0,8,0"
+                            ToolTip="Export this schema as an Excel or CSV file that Import can read"
+                            AutomationProperties.Name="Export schema"
+                            AutomationProperties.HelpText="Choose Excel or CSV export"
+                            PreviewMouseDown="OnSchemaExportButtonPreviewMouseDown"
+                            Click="OnSchemaExportButtonClick"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding DataContext.CanExport, ElementName=SchemasRoot, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <controls:IconLabel IconKey="Icon.ArrowExportUp" Text="Export" />
+                    </Button>
+                    <Popup x:Name="SchemaExportPopup"
+                           PlacementTarget="{Binding ElementName=SchemaExportButton}"
+                           Placement="Bottom" VerticalOffset="4"
+                           DataContext="{Binding DataContext, ElementName=SchemasRoot}"
+                           StaysOpen="False" AllowsTransparency="True"
+                           Opened="OnSchemaExportPopupOpened"
+                           PreviewKeyDown="OnSchemaExportPopupKeyDown">
+                        <Border Padding="8" Width="280"
+                                Background="{DynamicResource Brush.Surface.Page}"
+                                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                                BorderThickness="1" CornerRadius="5">
+                            <StackPanel>
+                                <TextBlock Margin="2,0,2,8" Style="{StaticResource PageDescriptionTextStyle}"
+                                           Text="Every entity and what it depends on, in the layout Import reads." />
+                                <Button x:Name="SchemaExcelExportButton" Content="Excel workbook (.xlsx)"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Command="{Binding ExportCommand}"
+                                        CommandParameter="{x:Static schemas:SchemaExportFormat.Excel}"
+                                        Click="OnSchemaExportChosen"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                <Button x:Name="SchemaCsvExportButton" Margin="0,4,0,0" Content="CSV file (.csv)"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Command="{Binding ExportCommand}"
+                                        CommandParameter="{x:Static schemas:SchemaExportFormat.Csv}"
+                                        Click="OnSchemaExportChosen"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
                     <Button x:Name="ImportIntoSchemaButton" Margin="0,0,8,0"
                             Command="{Binding DataContext.ImportIntoSchemaCommand, ElementName=SchemasRoot}"
-                            Content="Import…" ToolTip="Add or change this schema's entities from a CSV or Excel file"
+                            ToolTip="Add or change this schema's entities from a CSV or Excel file"
+                            AutomationProperties.Name="Import into schema"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            Visibility="{Binding DataContext.CanImport, ElementName=SchemasRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Visibility="{Binding DataContext.CanImport, ElementName=SchemasRoot, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <controls:IconLabel IconKey="Icon.ArrowImport" Text="Import" />
+                    </Button>
                     <Button x:Name="NewSchemaEntityButton" Command="{Binding NewEntityCommand}" Content="New entity"
                             ToolTip="Add an entity to this schema"
                             Style="{StaticResource PrimaryButtonStyle}" />
@@ -415,7 +462,7 @@
                                   CancelCommand="{Binding CancelCommand}"
                                   InitialFocus="{Binding ElementName=SchemaEntityNameBox}">
                 <controls:ModalDialog.DestructiveAction>
-                    <Button Command="{Binding RequestRemoveCommand}" Content="Remove…"
+                    <Button Command="{Binding RequestRemoveCommand}" Content="Remove"
                                         AutomationProperties.Name="Remove entity from the schema"
                                         Style="{StaticResource DangerButtonStyle}"
                                         Visibility="{Binding IsExistingEntity, Converter={StaticResource BooleanToVisibilityConverter}}" />

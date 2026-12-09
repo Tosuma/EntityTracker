@@ -221,7 +221,7 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     public string FileName => _file?.FileName ?? string.Empty;
     public bool HasFile => _file is not null;
     public string FileText => _file is null ? "No file chosen" : _file.FileName;
-    public string ChooseFileLabel => _file is null ? "Choose file…" : "Choose another file…";
+    public string ChooseFileLabel => _file is null ? "Choose file" : "Choose another file";
 
     /// <summary>Why the chosen file can't be read, shown above the description of the format.</summary>
     public string? FileProblem => _file?.Problems.FirstOrDefault() is { } problem && _file.Rows.Count == 0

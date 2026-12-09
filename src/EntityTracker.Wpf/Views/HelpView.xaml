@@ -125,7 +125,7 @@
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Import a file" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="Choose Import schema… to create a schema from a CSV or Excel file. To update an existing schema, open it and choose Import… instead." />
+                           Text="Choose Import schema to create a schema from a CSV or Excel file. To update an existing schema, open it and choose Import instead." />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Use an&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
                     Style="{StaticResource InlineCodeStyle}" Content="Entity" /></InlineUIContainer><Run
@@ -134,6 +134,10 @@
                     Text="&#32;column. The dialog shows an example before you choose a file. Names match regardless of naming style." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="A full import offers to remove entities missing from the file. A partial import keeps them. Review every proposed change before applying it. Cancel discards the import." />
+
+                <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Export a schema" />
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Open the schema and choose Export, then Excel workbook or CSV file. The file has the Entity and Depends on columns that Import reads, so you can import it as a new schema or edit it and import it back. Groups aren't exported." />
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create or update a Tracker from a schema" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"

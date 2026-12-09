@@ -1418,7 +1418,7 @@
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Visibility="{Binding CanEdit, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <Button Margin="0,0,8,0"
-                                Content="Restore…"
+                                Content="Restore"
                                 AutomationProperties.HelpText="Open the archived entity to restore it, or to delete it permanently"
                                 Command="{Binding DataContext.EditOverviewEntityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding OverviewRow}"

@@ -177,6 +177,8 @@ Likely domain concepts include:
   or Skip before one transaction applies them (`SchemaImportPlanner`, `SchemaImportService`); the file
   is read in Infrastructure (`SchemaImportFileReader`), and names match in any spelling
   (`EntityNameMatching.LooseKey`)
+- schema export: a schema written in the layout schema import reads (`SchemaExportRows` in
+  Application, `SchemaExportFileWriter` in Infrastructure), so an exported file imports unchanged
 - status transition
 - entity lifecycle state
 
