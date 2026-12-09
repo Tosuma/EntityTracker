@@ -380,23 +380,22 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <StackPanel>
-                                                            <TextBlock Style="{StaticResource ReviewSentenceTextStyle}">
-                                                                <Run Text="{Binding Description, Mode=OneWay}" />
-                                                                <Run Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding ConflictNote, Mode=OneWay}" />
-                                                            </TextBlock>
-                                                            <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                                            <controls:EntityNameTextBlock Style="{StaticResource ReviewSentenceTextStyle}"
+                                                                                          EntityText="{Binding Change.DescriptionText}"
+                                                                                          TrailingNote="{Binding ConflictNote}" />
+                                                            <WrapPanel Margin="0,4,0,0">
                                                                 <!-- Labels hold names that may contain "_", so they are plain text, not access keys. -->
                                                                 <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
                                                                              AutomationProperties.Name="{Binding UseSchemaLabel}"
                                                                              IsChecked="{Binding UseSchema, Mode=TwoWay}">
-                                                                    <TextBlock Text="{Binding UseSchemaLabel}" />
+                                                                    <controls:EntityNameTextBlock EntityText="{Binding Change.UseSchemaText}" TextWrapping="Wrap" />
                                                                 </RadioButton>
                                                                 <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
                                                                              AutomationProperties.Name="{Binding KeepTrackerLabel}"
                                                                              IsChecked="{Binding KeepTracker, Mode=TwoWay}">
-                                                                    <TextBlock Text="{Binding KeepTrackerLabel}" />
+                                                                    <controls:EntityNameTextBlock EntityText="{Binding Change.KeepTrackerText}" TextWrapping="Wrap" />
                                                                 </RadioButton>
-                                                            </StackPanel>
+                                                            </WrapPanel>
                                                         </StackPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -677,7 +676,7 @@
                                             <Border Style="{StaticResource ReviewItemCardStyle}">
                                                 <StackPanel>
                                                     <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
-                                                    <TextBlock Style="{StaticResource ReviewSentenceTextStyle}" Text="{Binding Sentence}" />
+                                                    <controls:EntityNameTextBlock Style="{StaticResource ReviewSentenceTextStyle}" EntityText="{Binding SentenceText}" />
                                                     <ItemsControl ItemsSource="{Binding Options}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
@@ -685,7 +684,7 @@
                                                                              GroupName="{Binding ChoiceGroup}"
                                                                              IsChecked="{Binding IsChosen, Mode=TwoWay}"
                                                                              AutomationProperties.Name="{Binding Label}">
-                                                                    <TextBlock Text="{Binding Label}" />
+                                                                    <controls:EntityNameTextBlock EntityText="{Binding LabelText}" TextWrapping="Wrap" />
                                                                 </RadioButton>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
@@ -726,8 +725,8 @@
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>
                                                                             <StackPanel>
-                                                                                <TextBlock Style="{StaticResource ReviewSentenceTextStyle}" Text="{Binding Sentence}" />
-                                                                                <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                                                                <controls:EntityNameTextBlock Style="{StaticResource ReviewSentenceTextStyle}" EntityText="{Binding SentenceText}" />
+                                                                                <WrapPanel Margin="0,4,0,0">
                                                                                     <!-- Plain text, not access keys: names may contain "_". -->
                                                                                     <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
                                                                                                  IsEnabled="{Binding CanChoose}"
@@ -741,10 +740,10 @@
                                                                                                  AutomationProperties.Name="{Binding SkipAutomationName}">
                                                                                         <TextBlock Text="Skip" />
                                                                                     </RadioButton>
-                                                                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                                                                                               Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding LockReason}"
-                                                                                               Visibility="{Binding HasLockReason, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                                                </StackPanel>
+                                                                                    <controls:EntityNameTextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding LockReasonText}"
+                                                                                                                  Visibility="{Binding HasLockReason, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                                </WrapPanel>
                                                                             </StackPanel>
                                                                         </DataTemplate>
                                                                     </ItemsControl.ItemTemplate>

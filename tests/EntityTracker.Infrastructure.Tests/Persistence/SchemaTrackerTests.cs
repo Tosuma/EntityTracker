@@ -188,7 +188,9 @@ public sealed class SchemaTrackerTests
         changes = Assert.Single(review.Trackers).Changes;
         Assert.Equal([SchemaPushChangeKind.Name, SchemaPushChangeKind.DependencyRemoved],
             changes.Select(c => c.Kind).Order());
-        Assert.Equal("Rename it product", changes.Single(c => c.Kind == SchemaPushChangeKind.Name).UseSchemaLabel);
+        SchemaPushChange rename = changes.Single(c => c.Kind == SchemaPushChangeKind.Name);
+        Assert.Equal("Rename it product", rename.UseSchemaLabel);
+        Assert.Equal("product", Assert.Single(rename.UseSchemaText.Parts, part => part.IsEntityName).Text);
         Assert.DoesNotContain("Added Refund", (await fixture.Trackers.GetPendingChangesAsync(schema.Id)).Changes);
     }
 
@@ -262,6 +264,8 @@ public sealed class SchemaTrackerTests
             change => change.Kind == SchemaPushChangeKind.DependencyAdded);
         Assert.Equal(order.Id, dependency.SchemaEntityId);
         Assert.Equal(target.SchemaEntityId, dependency.DependencyId);
+        Assert.Equal(["Order", "Customer", "Customer"],
+            dependency.DescriptionText.Parts.Where(part => part.IsEntityName).Select(part => part.Text));
         target.Choice = SchemaPushChoice.Schema;
         dependency.Choice = SchemaPushChoice.Schema;
         await fixture.Trackers.ApplyPushAsync(review);

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
+using EntityTracker.Application;
 using EntityTracker.Application.Schemas;
 using EntityTracker.Domain;
 using EntityTracker.Wpf.Commands;
@@ -11,6 +12,8 @@ using EntityTracker.Wpf.Services;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+
+using static EntityTracker.Application.EntityNameText;
 
 namespace EntityTracker.Wpf.ViewModels;
 
@@ -27,14 +30,15 @@ public sealed class SchemaImportChangeItem : INotifyPropertyChanged
     {
         _owner = owner;
         Change = change;
-        Sentence = Describe(change);
+        SentenceText = Describe(change);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public SchemaImportChange Change { get; }
     public string Key => Change.Key;
-    public string Sentence { get; }
+    public EntityNameText SentenceText { get; }
+    public string Sentence => SentenceText.PlainText;
 
     /// <summary>A unique group for this change's two radio buttons.</summary>
     public string ChoiceGroup { get; } = Guid.NewGuid().ToString("N");
@@ -54,7 +58,8 @@ public sealed class SchemaImportChangeItem : INotifyPropertyChanged
     public bool IsDecided => _owner.Decision(this) is not null;
     public bool IsLocked => LockReason is not null;
     public bool CanChoose => !IsLocked;
-    public string? LockReason => _owner.LockReason(this);
+    public EntityNameText? LockReasonText => _owner.LockReason(this);
+    public string? LockReason => LockReasonText?.PlainText;
     public bool HasLockReason => IsLocked;
     public string ApplyAutomationName => $"Apply: {Sentence}";
     public string SkipAutomationName => $"Skip: {Sentence}";
@@ -64,23 +69,23 @@ public sealed class SchemaImportChangeItem : INotifyPropertyChanged
         foreach (string name in new[]
                  {
                      nameof(IsApplied), nameof(IsSkipped), nameof(IsDecided), nameof(IsLocked), nameof(CanChoose),
-                     nameof(LockReason), nameof(HasLockReason)
+                     nameof(LockReason), nameof(LockReasonText), nameof(HasLockReason)
                  })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
-    private static string Describe(SchemaImportChange change) => change.Kind switch
+    private static EntityNameText Describe(SchemaImportChange change) => change.Kind switch
     {
         SchemaImportChangeKind.AddEntity => change.WrittenAs is { } written
-            ? $"Add {change.Entity.Name} (written as {written} in the file)"
-            : $"Add {change.Entity.Name}",
+            ? new("Add ", Name(change.Entity.Name), " (written as ", Name(written), " in the file)")
+            : new("Add ", Name(change.Entity.Name)),
         SchemaImportChangeKind.RemoveEntity => change.UsedBy is { Count: > 0 } usedBy
-            ? $"Remove {change.Entity.Name}. {string.Join(", ", usedBy)} {(usedBy.Count == 1 ? "depends" : "depend")} " +
-              "on it; removing it removes those dependencies too."
-            : $"Remove {change.Entity.Name}. It isn't in the file.",
+            ? new(["Remove ", Name(change.Entity.Name), ". ", .. JoinNames(usedBy, ", "),
+                usedBy.Count == 1 ? " depends on it; " : " depend on it; ", "removing it removes those dependencies too."])
+            : new("Remove ", Name(change.Entity.Name), ". It isn't in the file."),
         SchemaImportChangeKind.AddDependency =>
-            $"Depends on {change.Dependency!.Name}{(change.Dependency.ExistingId is null ? " (new)" : "")}",
-        SchemaImportChangeKind.RemoveDependency => $"No longer depends on {change.Dependency!.Name}",
+            new("Depends on ", Name(change.Dependency!.Name), change.Dependency.ExistingId is null ? " (new)" : ""),
+        SchemaImportChangeKind.RemoveDependency => new("No longer depends on ", Name(change.Dependency!.Name)),
         _ => throw new ArgumentOutOfRangeException(nameof(change))
     };
 }
@@ -124,26 +129,27 @@ public sealed class SchemaImportAmbiguityItem
         Options =
         [
             .. ambiguity.Candidates.Select(candidate =>
-                new SchemaImportAmbiguityOption(this, candidate.Id, $"It is {candidate.Name}")),
+                new SchemaImportAmbiguityOption(this, candidate.Id, new EntityNameText("It is ", Name(candidate.Name)))),
             new SchemaImportAmbiguityOption(this, null, "Add it as a new entity")
         ];
     }
 
     public SchemaImportAmbiguity Ambiguity { get; }
     public string Title => Ambiguity.FileName;
-    public string Sentence =>
-        $"The file's {Ambiguity.FileName} matches {string.Join(" and ", Ambiguity.Candidates.Select(c => c.Name))}. " +
-        "Choose which it is.";
+    public EntityNameText SentenceText => new(["The file's ", Name(Ambiguity.FileName), " matches ",
+        .. JoinNames(Ambiguity.Candidates.Select(candidate => candidate.Name), " and "), ". Choose which it is."]);
+    public string Sentence => SentenceText.PlainText;
     public string ChoiceGroup { get; } = Guid.NewGuid().ToString("N");
     public IReadOnlyList<SchemaImportAmbiguityOption> Options { get; }
 
     internal void Choose(SchemaImportAmbiguityOption option) => _choose(this, option);
 }
 
-public sealed class SchemaImportAmbiguityOption(SchemaImportAmbiguityItem owner, SchemaEntityId? entityId, string label)
+public sealed class SchemaImportAmbiguityOption(SchemaImportAmbiguityItem owner, SchemaEntityId? entityId, EntityNameText label)
 {
     public SchemaEntityId? EntityId { get; } = entityId;
-    public string Label { get; } = label;
+    public EntityNameText LabelText { get; } = label;
+    public string Label => LabelText.PlainText;
     public string ChoiceGroup => owner.ChoiceGroup;
 
     public bool IsChosen
@@ -362,9 +368,9 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         return _decisions.TryGetValue(item.Key, out bool applied) ? applied : null;
     }
 
-    internal string? LockReason(SchemaImportChangeItem item) =>
-        ForcedSkipBy(item) is { } skipped ? $"Skipped because {Name(skipped)} is skipped."
-        : ForcedApplyBy(item) is { } applied ? $"Applied because {Name(applied)} is removed."
+    internal EntityNameText? LockReason(SchemaImportChangeItem item) =>
+        ForcedSkipBy(item) is { } skipped ? new("Skipped because ", Name(skipped.Change.Entity.Name), " is skipped.")
+        : ForcedApplyBy(item) is { } applied ? new("Applied because ", Name(applied.Change.Entity.Name), " is removed.")
         : null;
 
     internal void Decide(SchemaImportChangeItem item, bool applied)
@@ -388,7 +394,6 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
             .FirstOrDefault(implier => implier is not null &&
                                        _decisions.TryGetValue(implier.Key, out bool applied) && applied);
 
-    private static string Name(SchemaImportChangeItem item) => item.Change.Entity.Name;
 
     private async Task ChooseFileAsync()
     {

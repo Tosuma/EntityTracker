@@ -3,20 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls">
     <UserControl.Resources>
-        <Style x:Key="HelpInlineCodeStyle" TargetType="ContentControl">
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="IsTabStop" Value="False" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ContentControl">
-                        <Border Padding="5,2" CornerRadius="4"
-                                Background="{DynamicResource Brush.Surface.Hover}">
-                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Consolas" TextWrapping="Wrap" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="HelpArticleStyle" TargetType="StackPanel">
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="MaxWidth" Value="720" />
@@ -65,27 +51,27 @@
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Open a Tracker page" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+1" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+1" /></InlineUIContainer><Run
                     Text="&#32;for Overview,&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+2" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+2" /></InlineUIContainer><Run
                     Text="&#32;for Dependency graph, or&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+3" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+3" /></InlineUIContainer><Run
                     Text="&#32;for Archived. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="F5" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="F5" /></InlineUIContainer><Run
                     Text="&#32;to refresh." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Choose New entity in Overview or Dependency graph (" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+N" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+N" /></InlineUIContainer><Run
                     Text=") to add an entity to the current Tracker. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+F" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+F" /></InlineUIContainer><Run
                     Text="&#32;to search. In the graph, press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
                     Text="&#32;to run the search." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
                     Text="&#32;to close a dialog, menu, or details pane, or to leave a search box. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
                     Text="&#32;to accept a dialog’s default action." /></TextBlock>
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Read status and blockers" />
@@ -99,21 +85,21 @@
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Explore dependencies" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Select an entity to highlight its links.&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+click" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+click" /></InlineUIContainer><Run
                     Text="&#32;adds to the selection. Double-click or press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Enter" /></InlineUIContainer><Run
                     Text="&#32;to open details. The panel beside the graph shows what the selected entity depends on and what uses it. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Tab" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Tab" /></InlineUIContainer><Run
                     Text="&#32;to move into the panel." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Drag to pan. Scroll or press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="+" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="+" /></InlineUIContainer><Run
                     Text="&#32;and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="−" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="−" /></InlineUIContainer><Run
                     Text="&#32;to zoom. Press&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="0" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="0" /></InlineUIContainer><Run
                     Text="&#32;to fit the graph and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Esc" /></InlineUIContainer><Run
                     Text="&#32;to clear the selection." /></TextBlock>
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Archive or restore an entity" />
@@ -130,11 +116,11 @@
                            Text="Use the Schemas tab on the Project dashboard to define shared entities and their dependencies. Trackers record progress. In an open schema, use New entity or select an entity and choose Edit. A dependency on a new name adds that entity to the schema." />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Choose a naming style when you create a schema or from its card menu later. It affects new names only. For example,&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="snake_case" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="snake_case" /></InlineUIContainer><Run
                     Text="&#32;saves&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Order line" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Order line" /></InlineUIContainer><Run
                     Text="&#32;as&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="order_line" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="order_line" /></InlineUIContainer><Run
                     Text="." /></TextBlock>
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Import a file" />
@@ -142,9 +128,9 @@
                            Text="Choose Import schema… to create a schema from a CSV or Excel file. To update an existing schema, open it and choose Import… instead." />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Use an&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Entity" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Entity" /></InlineUIContainer><Run
                     Text="&#32;column and, if needed, a&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Depends on" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Depends on" /></InlineUIContainer><Run
                     Text="&#32;column. The dialog shows an example before you choose a file. Names match regardless of naming style." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="A full import offers to remove entities missing from the file. A partial import keeps them. Review every proposed change before applying it. Cancel discards the import." />
@@ -171,7 +157,7 @@
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Export a spreadsheet or chart" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="In Tracker Overview, choose Export (" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="Ctrl+E" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="Ctrl+E" /></InlineUIContainer><Run
                     Text=") to save the entity list as a spreadsheet. The file includes internal notes and developer names." /></TextBlock>
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="Use the controls on a progress chart to copy it or save it as an image." />
@@ -213,7 +199,7 @@
                            Text="For authentication problems, repair credentials with command-line Git. If the working copy moved or its branch or upstream changed, restore it or unlink and relink the root. The Git repository card on the Project dashboard shows the last result." />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
                     Text="Before applying incoming changes, EntityTracker backs up its database to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
-                    Style="{StaticResource HelpInlineCodeStyle}" Content="%LOCALAPPDATA%\EntityTracker\backups\v&lt;schema-version&gt;" /></InlineUIContainer><Run
+                    Style="{StaticResource InlineCodeStyle}" Content="%LOCALAPPDATA%\EntityTracker\backups\v&lt;schema-version&gt;" /></InlineUIContainer><Run
                     Text=". Before you restore a backup, close the app and copy the current database and repository." /></TextBlock>
             </StackPanel>
         </DataTemplate>
