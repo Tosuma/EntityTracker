@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using EntityTracker.Application.GitSync;
@@ -20,6 +22,8 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
     private readonly ILogger<ProjectRepositoryCardViewModel>? _logger;
     private readonly ProjectAutoSyncService? _autoSync;
     private readonly Action<ProjectSyncTiming?>? _saveTiming;
+    private readonly IClipboardService? _clipboard;
+    private readonly Action<string> _openFolder;
     private CancellationTokenSource? _syncCancellation;
     private ProjectSyncLink? _link;
     private bool _busy;
@@ -29,6 +33,8 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
     private readonly AsyncCommand _syncCommand;
     private readonly AsyncCommand _unlinkCommand;
     private readonly RelayCommand _cancelSyncCommand;
+    private readonly RelayCommand _copyPathCommand;
+    private readonly RelayCommand _openFolderCommand;
 
     public ProjectRepositoryCardViewModel(ProjectId projectId, ProjectGitSyncService service,
         IProjectRepositoryFolderPicker picker, WpfProjectUnsavedEditsGate? editGate = null,
@@ -36,7 +42,9 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
         ILogger<ProjectRepositoryCardViewModel>? logger = null,
         ProjectSyncTiming? initialTiming = null,
         Action<ProjectSyncTiming?>? saveTiming = null,
-        ProjectAutoSyncService? autoSync = null)
+        ProjectAutoSyncService? autoSync = null,
+        IClipboardService? clipboard = null,
+        Action<string>? openFolder = null)
     {
         _projectId = projectId;
         _service = service;
@@ -48,12 +56,16 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
         if (_autoSync is not null) _autoSync.StateChanged += OnAutoSyncStateChanged;
         _lastTiming = initialTiming;
         _saveTiming = saveTiming;
+        _clipboard = clipboard;
+        _openFolder = openFolder ?? OpenInExplorer;
         if (_editGate is not null) _editGate.WaitingChanged += (_, _) => Notify();
         _linkCommand = new AsyncCommand(LinkAsync, () => !_busy && !IsLinked);
         _syncCommand = new AsyncCommand(() => SyncAsync(), () => !_busy && IsLinked);
         _unlinkCommand = new AsyncCommand(UnlinkAsync, () => !_busy && _link is not null);
         _cancelSyncCommand = new RelayCommand(() => _syncCancellation?.Cancel(),
             () => _syncCancellation is not null);
+        _copyPathCommand = new RelayCommand(CopyPath, () => IsLinked && _clipboard is not null);
+        _openFolderCommand = new RelayCommand(OpenFolder, () => IsLinked);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -61,6 +73,10 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
     public ICommand SyncCommand => _syncCommand;
     public ICommand UnlinkCommand => _unlinkCommand;
     public ICommand CancelSyncCommand => _cancelSyncCommand;
+    /// <summary>Copies the linked repository's folder path to the clipboard.</summary>
+    public ICommand CopyPathCommand => _copyPathCommand;
+    /// <summary>Opens the linked repository's folder in File Explorer.</summary>
+    public ICommand OpenFolderCommand => _openFolderCommand;
     public bool CanCancelSync => _syncCancellation is not null;
 
     /// <summary>
@@ -312,6 +328,48 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
         Notify();
     }
 
+    private void CopyPath()
+    {
+        if (!IsLinked || _clipboard is null) return;
+        string path = _link!.RepositoryPath;
+        try
+        {
+            _clipboard.SetText(path);
+            _notifications?.Show("Project repository", "Copied the repository path.", NotificationKind.Success);
+        }
+        catch (Exception error)
+        {
+            _logger?.LogHandled(error, "The repository path of Project {ProjectId} could not be copied.", _projectId.Value);
+            ShowFailure("The repository path could not be copied. Try again.");
+        }
+    }
+
+    private void OpenFolder()
+    {
+        if (!IsLinked) return;
+        string path = _link!.RepositoryPath;
+        try
+        {
+            if (!Directory.Exists(path)) throw new DirectoryNotFoundException($"The folder {path} does not exist.");
+            _openFolder(path);
+        }
+        catch (Exception error)
+        {
+            _logger?.LogHandled(error, "The repository folder of Project {ProjectId} could not be opened.", _projectId.Value);
+            ShowFailure($"The repository folder could not be opened. It is {path}.");
+        }
+    }
+
+    private static void OpenInExplorer(string folder) =>
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Shows a link as if it had been loaded; for tests.</summary>
+    internal void ShowLink(ProjectSyncLink? link)
+    {
+        _link = link;
+        Notify();
+    }
+
     private Task UnlinkAsync() => ExecuteAsync(async () =>
     {
         await _service.UnlinkAsync(_projectId);
@@ -350,6 +408,8 @@ public sealed class ProjectRepositoryCardViewModel : INotifyPropertyChanged, IDi
         _syncCommand.NotifyCanExecuteChanged();
         _unlinkCommand.NotifyCanExecuteChanged();
         _cancelSyncCommand.NotifyCanExecuteChanged();
+        _copyPathCommand.NotifyCanExecuteChanged();
+        _openFolderCommand.NotifyCanExecuteChanged();
     }
 
     private void OnAutoSyncStateChanged(object? sender, ProjectId projectId)
@@ -370,7 +430,8 @@ public sealed class ProjectRepositoryCardViewModelFactory(
     ProjectGitSyncService service, IProjectRepositoryFolderPicker picker,
     WpfProjectUnsavedEditsGate? editGate = null, NotificationCenter? notifications = null,
     ILogger<ProjectRepositoryCardViewModel>? logger = null,
-    ProjectAutoSyncService? autoSync = null)
+    ProjectAutoSyncService? autoSync = null,
+    IClipboardService? clipboard = null)
 {
     private readonly Dictionary<Guid, ProjectSyncTiming> _timings = [];
 
@@ -380,7 +441,7 @@ public sealed class ProjectRepositoryCardViewModelFactory(
             {
                 if (timing is null) _timings.Remove(projectId.Value);
                 else _timings[projectId.Value] = timing;
-            }, autoSync);
+            }, autoSync, clipboard);
 }
 
 internal sealed class ProjectSyncTimingReporter(Action<ProjectSyncTiming> report)

@@ -273,7 +273,27 @@
                                        Text="{Binding Indicator.Label, ElementName=RepositorySyncIcon}"
                                        Visibility="{Binding Visibility, ElementName=RepositorySyncIcon}" />
                         </StackPanel>
-                        <TextBlock Margin="0,5,0,0" Text="{Binding RepositoryPath}" TextWrapping="Wrap" />
+                        <!-- The path, followed by buttons to copy it and to open the folder while linked. A
+                             path too long for one line wraps, and the buttons move to the next line. -->
+                        <WrapPanel Margin="0,5,0,0">
+                            <TextBlock VerticalAlignment="Center" Text="{Binding RepositoryPath}" TextWrapping="Wrap" />
+                            <StackPanel x:Name="RepositoryPathActions" Margin="6,-5,0,-5"
+                                        Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsLinked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button x:Name="CopyRepositoryPathButton" Command="{Binding CopyPathCommand}"
+                                        ToolTip="Copy repository path"
+                                        AutomationProperties.Name="Copy repository path"
+                                        Style="{StaticResource IconButtonStyle}">
+                                    <controls:Icon IconKey="Icon.Copy" />
+                                </Button>
+                                <Button x:Name="OpenRepositoryFolderButton" Margin="2,0,0,0" Command="{Binding OpenFolderCommand}"
+                                        ToolTip="Open repository folder in File Explorer"
+                                        AutomationProperties.Name="Open repository folder in File Explorer"
+                                        Style="{StaticResource IconButtonStyle}">
+                                    <controls:Icon IconKey="Icon.FolderOpen" />
+                                </Button>
+                            </StackPanel>
+                        </WrapPanel>
                         <TextBlock Margin="0,4,0,0" Text="{Binding Branch}"
                                    Visibility="{Binding IsLinked, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <TextBlock Margin="0,4,0,0" Text="{Binding Upstream}"
