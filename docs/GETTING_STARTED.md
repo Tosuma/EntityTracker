@@ -86,7 +86,8 @@ This installs the newest approved release using the checkout's installer script.
 database remains under `%LOCALAPPDATA%\EntityTracker`; reinstalling does not replace it. In
 particular, `app-v1.0.0` bundled an installer that could wait for a hidden prompt during an in-app
 update, so use this manual path to move from `app-v1.0.0` to `app-v1.0.1` or later.
-If Windows reports that the install folder is in use even after closing EntityTracker and the
+The installer retries the folder move for a few seconds while the folder is briefly in use.
+If Windows still reports that the install folder is in use after closing EntityTracker and the
 updater, restart the computer and rerun the installer before opening the app.
 
 ## Uninstall

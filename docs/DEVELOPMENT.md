@@ -182,7 +182,9 @@ steps to the terminal, with each container's output below its step:
    when Docker can't write there, it gives the "allow Docker to share this drive" message.
 5. **Install:** this runs on Windows, because a Linux container can't do it:
    - wait for the app to exit;
-   - swap the folders with `Invoke-InstallSwap`, which restores the previous install on failure;
+   - swap the folders with `Invoke-InstallSwap`, which retries each folder move (5 attempts, 2 seconds
+     apart) while a just-closed app or an antivirus scan holds the folder, and restores the previous
+     install on failure;
    - write the Start Menu shortcut and start the app.
 
    Whatever the outcome, the work volume and any staged folder are then removed.

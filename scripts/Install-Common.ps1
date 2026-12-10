@@ -11,29 +11,49 @@ function Assert-ChildPath {
     }
 }
 
+# Moves a folder, retrying a few times: a just-closed app or an antivirus scan of the new files often
+# holds the folder for a moment, and a failed install would throw away the build.
+function Move-InstallFolder {
+    param([string]$Source, [string]$Destination, [int]$Attempts, [int]$DelayMilliseconds)
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            [IO.Directory]::Move($Source, $Destination)
+            return
+        }
+        catch {
+            if ($attempt -ge $Attempts) { throw }
+            Write-Host ("  The install folder is in use; retrying in {0:0.#} s (attempt {1} of {2})..." -f
+                ($DelayMilliseconds / 1000), ($attempt + 1), $Attempts)
+            Start-Sleep -Milliseconds $DelayMilliseconds
+        }
+    }
+}
+
 function Invoke-InstallSwap {
     param(
         [string]$InstallParent,
         [string]$CurrentPath,
         [string]$StagedPath,
         [string]$PreviousPath,
-        [scriptblock]$Activate
+        [scriptblock]$Activate,
+        [ValidateRange(1, 100)][int]$MoveAttempts = 5,
+        [ValidateRange(0, 60000)][int]$MoveRetryDelayMilliseconds = 2000
     )
     foreach ($candidate in @($CurrentPath, $StagedPath, $PreviousPath)) {
         Assert-ChildPath $InstallParent $candidate
     }
 
+    $inUse = 'Could not replace EntityTracker because its install folder is in use. Close the app and any updater, then retry.'
     $movedOld = $false
     $installedNew = $false
     try {
         if (Test-Path -LiteralPath $CurrentPath) {
-            try { [IO.Directory]::Move($CurrentPath, $PreviousPath) }
-            catch {
-                throw "Could not replace EntityTracker because its install folder is in use. Close the app and any updater, then retry. $($_.Exception.Message)"
-            }
+            try { Move-InstallFolder $CurrentPath $PreviousPath $MoveAttempts $MoveRetryDelayMilliseconds }
+            catch { throw "$inUse $($_.Exception.Message)" }
             $movedOld = $true
         }
-        [IO.Directory]::Move($StagedPath, $CurrentPath)
+        try { Move-InstallFolder $StagedPath $CurrentPath $MoveAttempts $MoveRetryDelayMilliseconds }
+        catch { throw "$inUse $($_.Exception.Message)" }
         $installedNew = $true
         & $Activate $CurrentPath
     }
