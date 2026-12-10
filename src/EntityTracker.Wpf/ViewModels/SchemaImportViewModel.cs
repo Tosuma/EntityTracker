@@ -90,8 +90,35 @@ public sealed class SchemaImportChangeItem : INotifyPropertyChanged
     };
 }
 
-/// <summary>The changes of one entity in the review: a card with a title and a line per change.</summary>
-public sealed record SchemaImportCard(string Title, IReadOnlyList<SchemaImportChangeItem> Changes);
+/// <summary>
+/// The changes of one entity in the review: a card with a title and a line per change. A card of changed
+/// dependencies also shows what the entity depends on now and in the file, so the two can be compared.
+/// </summary>
+public sealed record SchemaImportCard(
+    string Title,
+    IReadOnlyList<SchemaImportChangeItem> Changes,
+    SchemaImportDependencyComparison? Comparison = null)
+{
+    public bool HasComparison => Comparison is not null;
+    public EntityNameText? NowText => Comparison is { } comparison ? List("Now: ", comparison.Now, " (removed)") : null;
+
+    public EntityNameText? InFileText =>
+        Comparison is { } comparison ? List("In the file: ", comparison.InFile, " (added)") : null;
+
+    private static EntityNameText List(string label, IReadOnlyList<SchemaImportDependencyName> names, string changed)
+    {
+        if (names.Count == 0) return new(label, "Nothing");
+        List<EntityNameTextPart> parts = [label];
+        foreach (SchemaImportDependencyName name in names)
+        {
+            if (parts.Count > 1) parts.Add(", ");
+            parts.Add(Name(name.Name));
+            if (name.IsChanged) parts.Add(changed);
+        }
+
+        return new([.. parts]);
+    }
+}
 
 /// <summary>A section of the review, with Apply all and Skip all for its changes.</summary>
 public sealed class SchemaImportSection
@@ -162,7 +189,9 @@ public sealed class SchemaImportAmbiguityOption(SchemaImportAmbiguityItem owner,
 /// <summary>
 /// Importing a CSV or Excel file into a schema, or as a new schema. The dialog first asks how (Full or Partial
 /// for an existing schema; a name and naming style for a new one), then reviews every change. Nothing is
-/// applied until Import; Cancel discards the import, and asks twice once anything is decided.
+/// applied until Import; Cancel discards the import, and asks twice once anything is decided. A new schema has
+/// nothing to review, since every change adds to it: Create schema makes it from the whole file at once, and
+/// the review opens only to show a file's problems.
 /// </summary>
 public sealed class SchemaImportViewModel : INotifyPropertyChanged
 {
@@ -233,8 +262,11 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
     public string Title => IsNewSchema ? "Import schema" : $"Import into {_schema?.Name}";
 
     public string Description => IsOptionsStep
-        ? "Choose a file in the format below. Nothing changes until you select Import."
+        ? $"Choose a file in the format below. Nothing changes until you select {ContinueLabel}."
         : "Decide each change; nothing changes until you select Import.";
+
+    /// <summary>The options step's button: a new schema is created from the file without a review.</summary>
+    public string ContinueLabel => IsNewSchema ? "Create schema" : "Review changes";
 
     // The options step.
     public bool IsFullMode
@@ -426,6 +458,14 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         await RunAsync(async () =>
         {
             await PlanAsync();
+            // Everything a new schema gets from the file is added, so there is nothing to decide.
+            if (IsNewSchema && _plan is { CanImport: true, Changes.Count: > 0 } plan)
+            {
+                await ApplyAsync(plan, plan.Changes.Select(static change => change.Key)
+                    .ToHashSet(StringComparer.Ordinal));
+                return;
+            }
+
             _isReviewing = true;
             NotifyAll();
         });
@@ -466,7 +506,9 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
                                            or SchemaImportChangeKind.RemoveDependency &&
                                        item.Change.Entity.ExistingId is not null)
                 .GroupBy(static item => item.Change.Entity.Name)
-                .Select(static group => new SchemaImportCard(group.Key, group.ToArray())));
+                .Select(group => new SchemaImportCard(group.Key, group.ToArray(),
+                    plan.DependencyComparisons.FirstOrDefault(comparison =>
+                        comparison.Entity.ExistingId == group.First().Change.Entity.ExistingId))));
         AddSection("New entities", "The file names these entities; the schema doesn't have them yet.",
             items.Where(static item => item.Change.Kind == SchemaImportChangeKind.AddEntity)
                 .Select(item => new SchemaImportCard(item.Change.Entity.Name,
@@ -505,27 +547,31 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
         if (_plan is not { } plan) return;
         HashSet<string> applied = _items.Values.Where(item => Decision(item) == true).Select(static item => item.Key)
             .ToHashSet(StringComparer.Ordinal);
-        await RunAsync(async () =>
-        {
-            SchemaImportResult result = IsNewSchema
-                ? await _service.CreateAsync(_project!.Id, NewSchemaName, SelectedNamingStyle.Style, plan, applied)
-                : await _service.ApplyAsync(_schema!.Id, plan, applied);
-            if (!result.Succeeded)
-            {
-                ErrorMessage = result.ErrorMessage;
-                return;
-            }
+        await RunAsync(() => ApplyAsync(plan, applied));
+    }
 
-            string name = IsNewSchema ? NewSchemaName.Trim() : _schema!.Name;
-            _notifications?.Show(IsNewSchema ? "Schema created" : "Schema imported",
-                $"{name}: {Count(result.AddedEntities, "entity", "entities")} added, " +
-                $"{Count(result.RemovedEntities, "entity", "entities")} removed, " +
-                $"{Count(result.DependencyChanges, "dependency change", "dependency changes")}.",
-                NotificationKind.Success);
-            Reset();
-            NotifyAll();
-            Imported?.Invoke(this, result.SchemaId!);
-        });
+    private async Task ApplyAsync(SchemaImportPlan plan, IReadOnlySet<string> applied)
+    {
+        SchemaImportResult result = IsNewSchema
+            ? await _service.CreateAsync(_project!.Id, NewSchemaName, SelectedNamingStyle.Style, plan, applied)
+            : await _service.ApplyAsync(_schema!.Id, plan, applied);
+        if (!result.Succeeded)
+        {
+            // A new schema that can't be created stays on its first step, where its name can be changed.
+            if (IsNewSchema) _plan = null;
+            ErrorMessage = result.ErrorMessage;
+            return;
+        }
+
+        string name = IsNewSchema ? NewSchemaName.Trim() : _schema!.Name;
+        _notifications?.Show(IsNewSchema ? "Schema created" : "Schema imported",
+            $"{name}: {Count(result.AddedEntities, "entity", "entities")} added, " +
+            $"{Count(result.RemovedEntities, "entity", "entities")} removed, " +
+            $"{Count(result.DependencyChanges, "dependency change", "dependency changes")}.",
+            NotificationKind.Success);
+        Reset();
+        NotifyAll();
+        Imported?.Invoke(this, result.SchemaId!);
     }
 
     private void Cancel()
@@ -589,7 +635,7 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
                      nameof(FileName), nameof(HasFile), nameof(FileText), nameof(ChooseFileLabel),
                      nameof(FileProblem), nameof(HasFileProblem), nameof(Title), nameof(Description), nameof(IsFullMode),
                      nameof(IsPartialMode), nameof(NewSchemaName), nameof(SelectedNamingStyle), nameof(StyleNote),
-                     nameof(CanContinue), nameof(ImportLabel)
+                     nameof(CanContinue), nameof(ContinueLabel), nameof(ImportLabel)
                  })
             OnPropertyChanged(name);
         OnDecisionsChanged();

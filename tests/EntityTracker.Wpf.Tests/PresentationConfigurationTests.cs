@@ -2313,6 +2313,12 @@ public sealed class PresentationConfigurationTests
         Assert.Equal("{Binding FileProblem}", (string?)Named("SchemaImportFileProblem").Attribute("Text"));
         Assert.Equal("{Binding IsFullMode, Mode=TwoWay}", (string?)Named("SchemaImportFullOption").Attribute("IsChecked"));
         Assert.Equal("{Binding IsPartialMode, Mode=TwoWay}", (string?)Named("SchemaImportPartialOption").Attribute("IsChecked"));
+        // A new schema is created from the first step, which says so, and shows why it was refused there.
+        Assert.Equal("{Binding ContinueLabel}", (string?)Named("SchemaImportContinueButton").Attribute("Content"));
+        XElement optionsError = Named("SchemaImportOptionsError");
+        Assert.Equal(("{Binding ErrorMessage}", "{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}"),
+            ((string?)optionsError.Attribute("Text"), (string?)optionsError.Parent!.Attribute("Visibility")));
+        Assert.Contains(optionsError.Parent!, steps);
         Assert.Equal("{Binding ImportLabel}", (string?)Named("SchemaImportButton").Attribute("Content"));
         Assert.Equal("{Binding CancelLabel}", (string?)Named("SchemaImportCancelButton").Attribute("AutomationProperties.Name"));
 
@@ -2328,6 +2334,14 @@ public sealed class PresentationConfigurationTests
         Assert.Equal(["{Binding ApplyAllCommand}", "{Binding SkipAllCommand}"], sections.Descendants()
             .Where(static element => element.Name.LocalName == "Button")
             .Select(static element => (string?)element.Attribute("Command")));
+
+        // A card of changed dependencies shows what the entity depends on now and in the file, above the changes.
+        XElement comparison = Named("SchemaImportComparison");
+        Assert.Equal("{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)comparison.Attribute("Visibility"));
+        Assert.Equal(["{Binding NowText}", "{Binding InFileText}"], comparison.Elements()
+            .Select(static element => (string?)element.Attribute("EntityText")));
+        Assert.Equal("ItemsControl", comparison.ElementsAfterSelf().First().Name.LocalName);
 
         // Unchanged entities are folded away.
         XElement unchanged = Named("SchemaImportUnchanged");

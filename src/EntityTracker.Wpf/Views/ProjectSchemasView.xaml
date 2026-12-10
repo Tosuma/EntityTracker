@@ -577,7 +577,7 @@
                                Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding CancelWarning}"
                                Visibility="{Binding IsConfirmingCancel, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="SchemaImportContinueButton" Margin="0,0,8,0" Command="{Binding ContinueCommand}"
-                            Content="Review changes" Style="{StaticResource PrimaryButtonStyle}"
+                            Content="{Binding ContinueLabel}" Style="{StaticResource PrimaryButtonStyle}"
                             Visibility="{Binding IsOptionsStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="SchemaImportBackButton" Margin="0,0,8,0" Command="{Binding BackCommand}" Content="Back"
                             Style="{StaticResource SecondaryButtonStyle}"
@@ -684,6 +684,12 @@
                             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
                                        Text="{Binding SelectedNamingStyle.Example}" />
                         </StackPanel>
+                        <!-- Why Create schema was refused, such as a name already in use. -->
+                        <Border Margin="0,12,0,0" Style="{StaticResource ErrorMessageStyle}"
+                                Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock x:Name="SchemaImportOptionsError" AutomationProperties.LiveSetting="Assertive"
+                                       Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -768,6 +774,14 @@
                                                         <Border Style="{StaticResource ReviewItemCardStyle}">
                                                             <StackPanel>
                                                                 <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                                <!-- What the entity depends on now and in the file, to compare with the changes. -->
+                                                                <StackPanel x:Name="SchemaImportComparison"
+                                                                            Visibility="{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <controls:EntityNameTextBlock Margin="0,6,0,0" TextWrapping="Wrap"
+                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding NowText}" />
+                                                                    <controls:EntityNameTextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding InFileText}" />
+                                                                </StackPanel>
                                                                 <ItemsControl ItemsSource="{Binding Changes}">
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>

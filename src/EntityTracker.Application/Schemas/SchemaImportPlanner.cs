@@ -8,6 +8,8 @@ namespace EntityTracker.Application.Schemas;
 /// (<see cref="EntityNameMatching"/>); rows for the same entity are merged. An entity with a row gets the
 /// file's dependencies; one only named in another row's Depends on keeps its own. Entities the import adds
 /// are spelled in the schema's naming style. Without a Depends on column, every entity keeps its own.
+/// For each existing entity whose dependencies change, the plan also lists what it depends on now and in
+/// the file, so the review can show them side by side.
 /// </summary>
 public static class SchemaImportPlanner
 {
@@ -129,6 +131,7 @@ public static class SchemaImportPlanner
 
         List<SchemaImportChange> changes = [];
         List<SchemaImportUnchanged> unchanged = [];
+        List<SchemaImportDependencyComparison> comparisons = [];
         foreach (FileEntity entity in order.Where(static entity => !entity.IsAmbiguous))
         {
             SchemaImportEntityRef self = Ref(entity);
@@ -146,9 +149,12 @@ public static class SchemaImportPlanner
                     ? current.Where(dependency => dependency.DependentEntityId == schemaEntity.Id)
                         .Select(static dependency => dependency.DependencyEntityId).ToHashSet()
                     : [];
+                SchemaEntityId[] before = [.. now];
+                HashSet<FileEntity> added = [];
                 foreach (FileEntity target in entity.Dependencies.Where(static target => !target.IsAmbiguous))
                 {
                     if (target.Existing is { } existingTarget && now.Remove(existingTarget.Id)) continue;
+                    added.Add(target);
                     List<string> requires = [];
                     if (entity.Existing is null) requires.Add(AddKey(entity));
                     if (target.Existing is null) requires.Add(AddKey(target));
@@ -158,7 +164,8 @@ public static class SchemaImportPlanner
                 }
 
                 // A dependency on an entity whose name is still ambiguous is left until it is chosen.
-                foreach (SchemaEntityId removed in now.Where(id => !undecided.Contains(id)))
+                SchemaEntityId[] removedIds = now.Where(id => !undecided.Contains(id)).ToArray();
+                foreach (SchemaEntityId removed in removedIds)
                 {
                     SchemaEntity target = byId[removed];
                     changes.Add(new SchemaImportChange($"dep-:{entity.Existing!.Id.Value:D}>{removed.Value:D}",
@@ -167,6 +174,13 @@ public static class SchemaImportPlanner
                         removable.Contains(removed) ? [RemoveKey(removed)] : []));
                     changed = true;
                 }
+
+                if (changed && entity.Existing is not null)
+                    comparisons.Add(new SchemaImportDependencyComparison(self,
+                        Sorted(before.Select(id => new SchemaImportDependencyName(byId[id].Name,
+                            removedIds.Contains(id)))),
+                        Sorted(entity.Dependencies.Select(target => new SchemaImportDependencyName(
+                            target.IsAmbiguous ? target.Name : Ref(target).Name, added.Contains(target))))));
             }
 
             if (entity.Existing is { } kept && !changed)
@@ -193,12 +207,19 @@ public static class SchemaImportPlanner
                 .ThenBy(static change => change.Entity.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(static change => change.Dependency?.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray(),
-            unchanged.OrderBy(static entity => entity.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
+            unchanged.OrderBy(static entity => entity.Name, StringComparer.CurrentCultureIgnoreCase).ToArray())
+        {
+            DependencyComparisons = comparisons
+                .OrderBy(static comparison => comparison.Entity.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
+        };
 
         SchemaImportEntityRef Ref(FileEntity entity) => entity.Existing is { } schemaEntity
             ? new SchemaImportEntityRef(schemaEntity.Id, entity.Key, schemaEntity.Name)
             : new SchemaImportEntityRef(null, entity.Key, EntityNamingStyles.Apply(entity.Name, namingStyle));
     }
+
+    private static SchemaImportDependencyName[] Sorted(IEnumerable<SchemaImportDependencyName> names) =>
+        names.OrderBy(static name => name.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
 
     internal static string AddKey(string key) => "entity+:" + key;
 

@@ -66,6 +66,21 @@ public sealed record SchemaImportChange(
     string? WrittenAs = null,
     IReadOnlyList<string>? UsedBy = null);
 
+/// <summary>
+/// An existing entity whose dependencies the import changes: what it depends on now and what it depends on
+/// in the file, each sorted by name, so the two can be compared.
+/// </summary>
+public sealed record SchemaImportDependencyComparison(
+    SchemaImportEntityRef Entity,
+    IReadOnlyList<SchemaImportDependencyName> Now,
+    IReadOnlyList<SchemaImportDependencyName> InFile);
+
+/// <summary>
+/// One dependency in a <see cref="SchemaImportDependencyComparison"/>. <see cref="IsChanged"/>: the import
+/// removes it (in Now) or adds it (in the file).
+/// </summary>
+public sealed record SchemaImportDependencyName(string Name, bool IsChanged);
+
 /// <summary>A name in the file that could mean more than one of the schema's entities.</summary>
 public sealed record SchemaImportAmbiguity(string Key, string FileName, IReadOnlyList<SchemaEntity> Candidates);
 
@@ -86,6 +101,9 @@ public sealed record SchemaImportPlan(
     IReadOnlyList<SchemaImportUnchanged> Unchanged)
 {
     public bool CanImport => Problems.Count == 0 && Ambiguities.Count == 0;
+
+    /// <summary>Each existing entity whose dependencies change, with its dependencies now and in the file.</summary>
+    public IReadOnlyList<SchemaImportDependencyComparison> DependencyComparisons { get; init; } = [];
 }
 
 /// <summary>The outcome of an import: a message when it was refused, and counts when it was applied.</summary>
