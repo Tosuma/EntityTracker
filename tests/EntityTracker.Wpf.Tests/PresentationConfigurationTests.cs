@@ -2035,6 +2035,52 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void FilterPopup_SortsWithLabelledIconButtonsOnTheTitleRowSoTheValueListKeepsTheRoom()
+    {
+        // #253: the text sort buttons and the hint wrapped onto several rows, leaving room for only three values.
+        XDocument header = LoadWpfXaml("Controls", "FilterableColumnHeader.xaml");
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        string icons = File.ReadAllText(Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf", "Themes", "EntityTrackerIcons.xaml"));
+
+        XElement sortButtons = Assert.Single(header.Descendants(), element =>
+            (string?)element.Attribute(x + "Name") == "SortButtons");
+        Assert.Equal("{Binding CanSort, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)sortButtons.Attribute("Visibility"));
+        Assert.Equal("DockPanel", sortButtons.Parent!.Name.LocalName);
+        Assert.Contains(sortButtons.Parent.Elements(), element =>
+            element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == "{Binding Title}");
+
+        (string Command, string Name, string Icon)[] expected =
+        [
+            ("SortAscendingCommand", "Sort ascending", "Icon.ArrowSortUp"),
+            ("SortDescendingCommand", "Sort descending", "Icon.ArrowSortDown"),
+            ("ClearSortCommand", "Clear sort", "Icon.Dismiss")
+        ];
+        XElement[] buttons = sortButtons.Elements().Where(element => element.Name.LocalName == "Button").ToArray();
+        Assert.Equal(expected.Length, buttons.Length);
+        foreach (((string command, string name, string icon), XElement button) in expected.Zip(buttons))
+        {
+            Assert.Equal($"{{Binding {command}}}", (string?)button.Attribute("Command"));
+            Assert.Equal("{StaticResource IconButtonStyle}", (string?)button.Attribute("Style"));
+            Assert.Equal(name, (string?)button.Attribute("ToolTip"));
+            Assert.Equal(name, (string?)button.Attribute("AutomationProperties.Name"));
+            Assert.Null(button.Attribute("Content"));
+            XElement iconElement = Assert.Single(button.Elements(), element => element.Name.LocalName == "Icon");
+            Assert.Equal(icon, (string?)iconElement.Attribute("IconKey"));
+            Assert.Contains($"x:Key=\"{icon}\"", icons, StringComparison.Ordinal);
+        }
+
+        string text = header.ToString(SaveOptions.DisableFormatting);
+        Assert.DoesNotContain("Select values, then Apply", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Content=\"Ascending\"", text, StringComparison.Ordinal);
+
+        XElement popupSurface = Assert.Single(header.Descendants(), element =>
+            element.Name.LocalName == "Border" && (string?)element.Attribute("Width") == "300");
+        Assert.Equal("520", (string?)popupSurface.Attribute("MaxHeight"));
+        XElement valueList = Assert.Single(header.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+        Assert.Equal("320", (string?)valueList.Attribute("MaxHeight"));
+    }
+
+    [Fact]
     public void ColumnHeaders_UseTheFlatHeaderButtonAndTakeClicksOnTheWholeHeader()
     {
         // The whole header takes the click, so the button draws no box of its own.

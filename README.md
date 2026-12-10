@@ -434,7 +434,8 @@ groups, statuses, or work statuses. An entity with several Developers appears un
 **(Blank)** finds entities with no current Developer. Selections within a column are alternatives,
 while filters on different columns work together. With no values checked, all rows are shown; choose values
 and press **Apply** to narrow the list. **Clear filter** unchecks every value and leaves the menu
-open. Status summary cards remain useful one-click shortcuts: click a card to show only that status,
+open. The arrow buttons beside the column title sort the column ascending or descending; the
+highlighted one shows the current direction, and the cross clears the sort. Status summary cards remain useful one-click shortcuts: click a card to show only that status,
 and click it again to return to **Total**; the sort stays. **% implemented** counts every entity whose
 development finished at least once: Completed, Reconciled, Rework needed and Reworking. Its bar shows
 those parts, pointing at it lists their counts, and clicking it shows just those entities. The Project
