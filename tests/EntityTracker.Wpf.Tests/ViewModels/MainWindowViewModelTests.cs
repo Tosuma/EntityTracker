@@ -154,6 +154,53 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task HideNotRelevant_LeavesThemOutUntilTheCardOrStatusFilterAsksForThem()
+    {
+        // #251: hidden by default, still counted, and shown again by the Not relevant card or Status filter.
+        TrackedEntity completed = Entity(1, "Completed", DevelopmentStatus.DevelopmentCompleted, groupName: "Core");
+        TrackedEntity waiting = Entity(2, "Waiting", groupName: "Core");
+        TrackedEntity notRelevant = Entity(3, "Legacy fax number", DevelopmentStatus.NotRelevant,
+            groupName: "Legacy");
+        MainWindowViewModel viewModel = CreateViewModel([completed, waiting, notRelevant], [], out _);
+        await viewModel.InitializeAsync();
+        Assert.Equal(3, viewModel.OverviewItems.Count);
+
+        viewModel.SetHideNotRelevant(true);
+
+        Assert.True(viewModel.ArchivedTable.HideNotRelevant);
+        Assert.True(viewModel.DependencyGraph.HideNotRelevant);
+        Assert.Equal(["Completed", "Waiting"], viewModel.OverviewItems.Select(static item => item.SourceName));
+        Assert.Equal("Showing 2 of 3", viewModel.ActiveTable.ResultSummary);
+        Assert.Equal(3, viewModel.TotalEntityCount);
+        Assert.Equal(1, viewModel.NotRelevantCount);
+        Assert.Equal(50, viewModel.ImplementedPercentage);
+
+        viewModel.ActiveTable.GroupFilter.OpenCommand.Execute(null);
+        Assert.Equal(["Core"], viewModel.ActiveTable.GroupFilter.Options.Select(static option => option.DisplayName));
+        Assert.True(viewModel.ActiveTable.CloseOpenFilter());
+        viewModel.ActiveTable.StatusFilter.OpenCommand.Execute(null);
+        Assert.Contains(viewModel.ActiveTable.StatusFilter.Options,
+            static option => option.DisplayName == "Not relevant");
+        Assert.True(viewModel.ActiveTable.CloseOpenFilter());
+
+        viewModel.SelectOverviewStatusCommand.Execute(DevelopmentStatus.NotRelevant);
+        Assert.Equal("Legacy fax number", Assert.Single(viewModel.OverviewItems).SourceName);
+        Assert.True(viewModel.IsNotRelevantSummarySelected);
+
+        viewModel.SelectOverviewStatusCommand.Execute(DevelopmentStatus.NotRelevant);
+        Assert.Equal(2, viewModel.OverviewItems.Count);
+
+        ApplySingleFilter(viewModel.ActiveTable.StatusFilter, "Not relevant");
+        Assert.Equal("Legacy fax number", Assert.Single(viewModel.OverviewItems).SourceName);
+        viewModel.ActiveTable.ClearAllFiltersAndSort();
+        Assert.Equal(2, viewModel.OverviewItems.Count);
+
+        viewModel.SetHideNotRelevant(false);
+        Assert.Equal(3, viewModel.OverviewItems.Count);
+        Assert.False(viewModel.DependencyGraph.HideNotRelevant);
+    }
+
+    [Fact]
     public async Task ColumnFilters_ComposeAndArchivedEntitiesStayOutsideActiveProgress()
     {
         TrackedEntity ready = Entity(1, "Ready");

@@ -70,6 +70,8 @@ and the exported report. They use only the official brand colours:
 - Completed and Reconciled keep deep teal and the sidebar's Green 100.
 - Not relevant is hollow: no fill, a dashed Green 60 edge and Green 60 text, as it is out of scope and
   counts toward nothing (`StatusColor.Edge`; a badge draws the dashed edge over its border).
+  **Hide Not relevant entities** (Settings → Tracker) leaves them out of the Overview tables and the
+  graph until the Not relevant card or the Status filter asks for them; counts and progress don't change.
 
 Every badge's text reads on its fill (4.5:1 or more). Status badges, legend dots and swatches have no
 outline in either theme: in the dark theme the dark fills (Green 80, deep teal, Green 100) sit quietly on
@@ -194,6 +196,11 @@ Destructive actions require confirmation where the workflow already calls for it
   Use it for literal paths and examples in Help, and for exact entity names inside schema push and
   import reviews and entity archive and permanent-delete confirmations. Keep the whole sentence
   available to assistive technology and put focus on the surrounding interactive controls.
+- A development status named in running text (Help, a setting's description) uses `StatusChipStyle`:
+  the shape of inline code, in the status's own badge fill and text colour and the body font, with
+  `Tag` set to the `DevelopmentStatus`. Not relevant is hollow, with its dashed edge, as on the badge.
+  Tooltips, automation names and lowercase descriptive uses stay plain text, and the paragraph's full
+  sentence stays available to assistive technology.
 - Help uses the same topic list as Settings and opens on Getting started. Topic headings and short
   task sections make the articles scannable. Keep keyboard focus on the topic list. Page Up and Page
   Down scroll the article from there.

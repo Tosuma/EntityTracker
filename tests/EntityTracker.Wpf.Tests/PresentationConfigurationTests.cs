@@ -1,5 +1,6 @@
 using System.IO;
 using System.Xml.Linq;
+using EntityTracker.Domain;
 
 namespace EntityTracker.Wpf.Tests;
 
@@ -57,6 +58,49 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == "CheckBox" &&
             (string?)element.Attribute("Command") == "{Binding GraphSettings.ToggleRingsCommand}" &&
             (string?)element.Attribute("IsChecked") == "{Binding GraphSettings.ShowRings, Mode=OneWay}");
+    }
+
+    [Fact]
+    public void HideNotRelevantSettingAndHelpNameStatusesInStatusColouredChips()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument settings = LoadWpfXaml("Views", "SettingsView.xaml");
+        XElement card = settings.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "NotRelevantSettingsCard");
+        Assert.Contains(card.Descendants(), element =>
+            element.Name.LocalName == "CheckBox" &&
+            (string?)element.Attribute("Content") == "Hide Not relevant entities" &&
+            (string?)element.Attribute("Command") == "{Binding NotRelevant.ToggleCommand}" &&
+            (string?)element.Attribute("IsChecked") == "{Binding NotRelevant.IsEnabled, Mode=OneWay}");
+        XElement settingsChip = Assert.Single(card.Descendants(), IsStatusChip);
+        Assert.Equal("{x:Static domain:DevelopmentStatus.NotRelevant}", (string?)settingsChip.Attribute("Tag"));
+        Assert.Equal("InlineUIContainer", settingsChip.Parent!.Name.LocalName);
+        // A TextBlock's own name leaves out embedded elements, so the card's sentence is named in full.
+        Assert.Contains("set to Not relevant out of",
+            (string?)settingsChip.Parent.Parent!.Attribute("AutomationProperties.Name"));
+
+        XElement[] helpChips = LoadWpfXaml("Views", "HelpView.xaml").Descendants().Where(IsStatusChip).ToArray();
+        Assert.Equal(["Not relevant", "In progress", "Reworking"],
+            helpChips.Select(chip => (string?)chip.Attribute("Content")));
+        Assert.All(helpChips, chip => Assert.Equal("InlineUIContainer", chip.Parent!.Name.LocalName));
+        Assert.All(helpChips, chip => Assert.Equal("{StaticResource HelpInlineParagraphStyle}",
+            (string?)chip.Parent!.Parent!.Attribute("Style")));
+
+        // The shape of inline code, in the body font and the status colours.
+        XElement chipStyle = LoadWpfXaml("Themes", "EntityTrackerTypography.xaml").Descendants().Single(element =>
+            (string?)element.Attribute(x + "Key") == "StatusChipStyle");
+        XElement chipBorder = Assert.Single(chipStyle.Descendants(), element => element.Name.LocalName == "Border");
+        Assert.Equal("5,2", (string?)chipBorder.Attribute("Padding"));
+        Assert.Equal("4", (string?)chipBorder.Attribute("CornerRadius"));
+        Assert.DoesNotContain(chipStyle.Descendants(), element => element.Attribute("FontFamily") is not null);
+        string[] statuses = chipStyle.Descendants().Where(element => element.Name.LocalName == "Trigger")
+            .Select(element => (string?)element.Attribute("Value") ?? string.Empty).ToArray();
+        Assert.Equal(Enum.GetNames<DevelopmentStatus>().Where(name => name != nameof(DevelopmentStatus.NotStarted))
+            .Select(name => $"{{x:Static domain:DevelopmentStatus.{name}}}").Order(), statuses.Order());
+
+        static bool IsStatusChip(XElement element) =>
+            element.Name.LocalName == "ContentControl" &&
+            (string?)element.Attribute("Style") == "{StaticResource StatusChipStyle}";
     }
 
     [Fact]

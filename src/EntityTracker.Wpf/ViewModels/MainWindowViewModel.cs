@@ -1395,6 +1395,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         ArchivedTable.SearchResponsibleNames = enabled;
     }
 
+    /// <summary>
+    /// Hides Not relevant entities from the overview tables, until the Not relevant card or the Status filter
+    /// asks for them, and from the dependency graph. The counts and progress still include them.
+    /// </summary>
+    public void SetHideNotRelevant(bool enabled)
+    {
+        ActiveTable.HideNotRelevant = enabled;
+        ArchivedTable.HideNotRelevant = enabled;
+        DependencyGraph.HideNotRelevant = enabled;
+    }
+
     /// <summary>Switches the Due column between each entity's own due date and the one it inherits.</summary>
     public void SetShowInheritedDueDates(bool enabled)
     {

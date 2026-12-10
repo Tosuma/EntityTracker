@@ -100,6 +100,8 @@ internal static class ScreenshotServiceProviderFactory
             provider.GetRequiredService<EntityTrackerSettings>()));
         services.AddSingleton(provider => new DueDateSettingsViewModel(
             settingsStore, provider.GetRequiredService<EntityTrackerSettings>()));
+        services.AddSingleton(provider => new NotRelevantSettingsViewModel(
+            settingsStore, provider.GetRequiredService<EntityTrackerSettings>()));
         services.AddSingleton(provider => new OverviewExportSettingsViewModel(
             settingsStore, provider.GetRequiredService<EntityTrackerSettings>()));
         services.AddSingleton(provider => new DependencyGraphSettingsViewModel(

@@ -1,7 +1,8 @@
 <UserControl x:Class="EntityTracker.Wpf.Views.HelpView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls">
+             xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls"
+             xmlns:domain="clr-namespace:EntityTracker.Domain;assembly=EntityTracker.Domain">
     <UserControl.Resources>
         <Style x:Key="HelpArticleStyle" TargetType="StackPanel">
             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -79,8 +80,14 @@
                            Text="Set Development status as work progresses. Work status summarizes whether an entity is ready, waiting on dependencies, blocked, in progress, completed, or reconciled. Blockers lists unresolved and incomplete dependencies, even after work starts." />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="% implemented counts entities whose development has finished at least once, including those now in rework. Point at the bar to see the breakdown. Select % implemented in Overview to filter the list." />
-                <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="Set an out-of-scope entity to Not relevant. It stays listed and is excluded from progress and dependency blockers. In progress and Reworking share a colour. The dependency graph also uses shapes to identify status." />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="Set an out-of-scope entity to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.NotRelevant}" Content="Not relevant" /></InlineUIContainer><Run
+                    Text=". It stays listed and is excluded from progress and dependency blockers. To leave these entities out of the overview and the dependency graph, turn on Hide Not relevant entities in Settings, Tracker.&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.InProgress}" Content="In progress" /></InlineUIContainer><Run
+                    Text="&#32;and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.Reworking}" Content="Reworking" /></InlineUIContainer><Run
+                    Text="&#32;share a colour. The dependency graph also uses shapes to identify status." /></TextBlock>
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Explore dependencies" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run

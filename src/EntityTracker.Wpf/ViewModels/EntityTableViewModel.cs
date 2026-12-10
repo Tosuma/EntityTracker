@@ -215,6 +215,24 @@ public sealed class EntityTableViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool _hideNotRelevant;
+
+    /// <summary>
+    /// Gets or sets whether Not relevant rows are left out unless the Status filter includes Not relevant,
+    /// as the Not relevant card does.
+    /// </summary>
+    public bool HideNotRelevant
+    {
+        get => _hideNotRelevant;
+        set
+        {
+            if (_hideNotRelevant == value) return;
+            _hideNotRelevant = value;
+            OnPropertyChanged();
+            RebuildProjectionWithSelectionClear();
+        }
+    }
+
     public bool IsSearchOpen
     {
         get => _isSearchOpen;
@@ -316,8 +334,10 @@ public sealed class EntityTableViewModel : INotifyPropertyChanged
             other.CloseWithoutApplying();
         }
 
+        // The Status filter still offers Not relevant while it is hidden, so it can be chosen to show it.
         IReadOnlyList<EntityOverviewRow> candidates = SourceItems
             .Where(MatchesSearch)
+            .Where(row => filter == StatusFilter || !IsHiddenByDefault(row))
             .Where(row => _filters
                 .Where(other => other != filter)
                 .All(other => other.Matches(row)))
@@ -499,6 +519,7 @@ public sealed class EntityTableViewModel : INotifyPropertyChanged
         IEnumerable<(EntityOverviewRow Row, int SourcePosition)> filtered = SourceItems
             .Select((row, index) => (row, index))
             .Where(item => MatchesSearch(item.row))
+            .Where(item => !IsHiddenByDefault(item.row))
             .Where(item => _filters.All(filter => filter.Matches(item.row)));
 
         if (Sort is { } sort)
@@ -508,6 +529,12 @@ public sealed class EntityTableViewModel : INotifyPropertyChanged
 
         Items = filtered.Select(item => item.Row).ToArray();
     }
+
+    /// <summary>A Not relevant row while they are hidden and the Status filter doesn't ask for them.</summary>
+    private bool IsHiddenByDefault(EntityOverviewRow row) =>
+        HideNotRelevant &&
+        row.DevelopmentStatus == DevelopmentStatus.NotRelevant &&
+        !IncludesStatus(DevelopmentStatus.NotRelevant);
 
     public IReadOnlyList<EntityOverviewRow> GetAllItemsInCurrentSortOrder()
     {

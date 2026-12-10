@@ -53,6 +53,7 @@ public sealed class DependencyGraphViewModel : INotifyPropertyChanged
     private HashSet<DependencyGraphNode> _landmarks = new(ReferenceEqualityComparer.Instance);
     private bool _isFocusMode;
     private bool _hideUnconnected;
+    private bool _hideNotRelevant;
     private bool _isAnimationEnabled = true;
     private bool _showRings;
     private DependencyGraphView _view = DependencyGraphView.SolarSystem;
@@ -332,6 +333,16 @@ public sealed class DependencyGraphViewModel : INotifyPropertyChanged
         set { if (SetField(ref _hideUnconnected, value)) OnVisualStateChanged(); }
     }
 
+    /// <summary>
+    /// Gets or sets whether Not relevant entities and their links are left off the map, as the setting asks.
+    /// A selected one, as after a search, is still drawn.
+    /// </summary>
+    public bool HideNotRelevant
+    {
+        get => _hideNotRelevant;
+        set { if (SetField(ref _hideNotRelevant, value)) OnVisualStateChanged(); }
+    }
+
     public string SearchText
     {
         get => _searchText;
@@ -418,6 +429,7 @@ public sealed class DependencyGraphViewModel : INotifyPropertyChanged
     {
         if (IsSelected(node)) return true;
         if (HideUnconnected && !node.IsConnected) return false;
+        if (HideNotRelevant && node.Status == DevelopmentStatus.NotRelevant) return false;
         return !IsFocusMode || !HasSelection || _highlightedNodes.Contains(node);
     }
 
@@ -545,7 +557,8 @@ public sealed class DependencyGraphViewModel : INotifyPropertyChanged
     private void Show(DependencyGraphNode node)
     {
         SearchMessage = null;
-        if (!IsVisible(node)) HideUnconnected = false;
+        // A hidden Not relevant entity needs nothing turned off: selecting it draws it.
+        if (HideUnconnected && !node.IsConnected) HideUnconnected = false;
         SelectedNode = node;
         CenterOnRequested?.Invoke(this, node);
     }

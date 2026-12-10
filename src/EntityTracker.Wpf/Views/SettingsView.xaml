@@ -5,7 +5,8 @@
              xmlns:configuration="clr-namespace:EntityTracker.Infrastructure.Configuration;assembly=EntityTracker.Infrastructure"
              xmlns:viewModels="clr-namespace:EntityTracker.Wpf.ViewModels"
              xmlns:services="clr-namespace:EntityTracker.Wpf.Services"
-             xmlns:app="clr-namespace:EntityTracker.Wpf">
+             xmlns:app="clr-namespace:EntityTracker.Wpf"
+             xmlns:domain="clr-namespace:EntityTracker.Domain;assembly=EntityTracker.Domain">
     <UserControl.Resources>
         <!-- Separates groups of cards on a settings page, such as Overview and Dependency graph. -->
         <Style x:Key="SettingsGroupHeadingStyle" TargetType="TextBlock" BasedOn="{StaticResource SectionHeadingTextStyle}">
@@ -183,6 +184,21 @@
                                       AutomationProperties.Name="Show inherited due dates in the overview"
                                       Command="{Binding DueDates.ToggleCommand}"
                                       IsChecked="{Binding DueDates.IsEnabled, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="NotRelevantSettingsCard" Margin="0,16,0,0" Padding="18" Style="{StaticResource EntityTrackerCardStyle}">
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionHeadingTextStyle}"
+                                       Text="Not relevant entities" />
+                            <TextBlock Margin="0,0,0,12" Style="{StaticResource PageDescriptionTextStyle}"
+                                       AutomationProperties.Name="Leave entities set to Not relevant out of the overview and the dependency graph. Progress counts them as before; the Not relevant card or the Status filter shows them."><Run
+                                Text="Leave entities set to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                                Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.NotRelevant}" Content="Not relevant" /></InlineUIContainer><Run
+                                Text="&#32;out of the overview and the dependency graph. Progress counts them as before; the Not relevant card or the Status filter shows them." /></TextBlock>
+                            <CheckBox Content="Hide Not relevant entities"
+                                      AutomationProperties.Name="Hide Not relevant entities in the overview and the dependency graph"
+                                      Command="{Binding NotRelevant.ToggleCommand}"
+                                      IsChecked="{Binding NotRelevant.IsEnabled, Mode=OneWay}" />
                         </StackPanel>
                     </Border>
                     <Border x:Name="OverviewExportSettingsCard" Margin="0,16,0,0" Padding="18" Style="{StaticResource EntityTrackerCardStyle}">

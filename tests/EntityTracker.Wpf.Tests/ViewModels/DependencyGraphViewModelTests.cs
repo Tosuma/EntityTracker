@@ -423,6 +423,35 @@ public sealed class DependencyGraphViewModelTests
     }
 
     [Fact]
+    public void HideNotRelevant_LeavesThoseEntitiesAndTheirLinksOffUnlessSelected()
+    {
+        DependencyGraphViewModel graph = new(_ => true);
+        graph.Rebuild([.. Rows, Row(7, "fax", DevelopmentStatus.NotRelevant, "customer")]);
+        DependencyGraphNode fax = graph.Model.Nodes.Single(node => node.Label == "fax");
+        DependencyGraphEdge faxLink = graph.Model.Edges.Single(edge => ReferenceEquals(edge.To, fax));
+        Assert.True(graph.IsVisible(fax));
+        Assert.True(graph.IsVisible(faxLink));
+
+        graph.HideNotRelevant = true;
+        Assert.False(graph.IsVisible(fax));
+        Assert.False(graph.IsVisible(faxLink));
+        Assert.Equal(Rows.Length + 1, graph.Model.Nodes.Count(graph.IsVisible));
+
+        // Finding it selects and shows it, without turning anything else off.
+        graph.HideUnconnected = true;
+        graph.SearchText = "fax";
+        graph.FindCommand.Execute(null);
+        Assert.Same(fax, graph.SelectedNode);
+        Assert.True(graph.IsVisible(fax));
+        Assert.True(graph.HideUnconnected);
+        Assert.True(graph.HideNotRelevant);
+
+        graph.SelectedNode = null;
+        graph.HideNotRelevant = false;
+        Assert.True(graph.IsVisible(fax));
+    }
+
+    [Fact]
     public void Find_SelectsMatchAndRequestsCentering()
     {
         DependencyGraphViewModel graph = CreateGraph();
