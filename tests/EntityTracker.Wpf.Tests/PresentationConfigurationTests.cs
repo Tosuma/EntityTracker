@@ -2276,6 +2276,14 @@ public sealed class PresentationConfigurationTests
             .Where(static element => element.Name.LocalName == "Button")
             .Select(static element => (string?)element.Attribute("Command")));
 
+        // A card of changed dependencies shows what the entity depends on now and in the file, above the changes.
+        XElement comparison = Named("SchemaImportComparison");
+        Assert.Equal("{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)comparison.Attribute("Visibility"));
+        Assert.Equal(["{Binding NowText}", "{Binding InFileText}"], comparison.Elements()
+            .Select(static element => (string?)element.Attribute("EntityText")));
+        Assert.Equal("ItemsControl", comparison.ElementsAfterSelf().First().Name.LocalName);
+
         // Unchanged entities are folded away.
         XElement unchanged = Named("SchemaImportUnchanged");
         Assert.Equal("Expander", unchanged.Name.LocalName);

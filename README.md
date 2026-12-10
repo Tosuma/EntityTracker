@@ -321,7 +321,9 @@ the import adds are named in the schema's naming style.
 Nothing changes until you select **Import**. The review lists every change, and each one is decided
 with **Apply** or **Skip**; nothing is chosen for you, and each section has **Apply all** and **Skip
 all**. Entities the import would remove come first, then changed dependencies, then new entities;
-entities that stay as they are sit folded away under **Unchanged**. Choices that depend on each other
+entities that stay as they are sit folded away under **Unchanged**. Each entity with changed
+dependencies also shows what it depends on now and in the file, with the names the import removes or
+adds marked, so you can compare the two before deciding. Choices that depend on each other
 follow along: skipping a new entity skips the dependencies on it, and removing an entity removes the
 dependencies on it. A name that matches more than one entity asks which one it means. A file with a
 problem, such as an entity depending on itself or a dependency loop, can't be imported until it is

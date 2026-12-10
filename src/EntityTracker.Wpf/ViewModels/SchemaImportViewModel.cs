@@ -90,8 +90,35 @@ public sealed class SchemaImportChangeItem : INotifyPropertyChanged
     };
 }
 
-/// <summary>The changes of one entity in the review: a card with a title and a line per change.</summary>
-public sealed record SchemaImportCard(string Title, IReadOnlyList<SchemaImportChangeItem> Changes);
+/// <summary>
+/// The changes of one entity in the review: a card with a title and a line per change. A card of changed
+/// dependencies also shows what the entity depends on now and in the file, so the two can be compared.
+/// </summary>
+public sealed record SchemaImportCard(
+    string Title,
+    IReadOnlyList<SchemaImportChangeItem> Changes,
+    SchemaImportDependencyComparison? Comparison = null)
+{
+    public bool HasComparison => Comparison is not null;
+    public EntityNameText? NowText => Comparison is { } comparison ? List("Now: ", comparison.Now, " (removed)") : null;
+
+    public EntityNameText? InFileText =>
+        Comparison is { } comparison ? List("In the file: ", comparison.InFile, " (added)") : null;
+
+    private static EntityNameText List(string label, IReadOnlyList<SchemaImportDependencyName> names, string changed)
+    {
+        if (names.Count == 0) return new(label, "Nothing");
+        List<EntityNameTextPart> parts = [label];
+        foreach (SchemaImportDependencyName name in names)
+        {
+            if (parts.Count > 1) parts.Add(", ");
+            parts.Add(Name(name.Name));
+            if (name.IsChanged) parts.Add(changed);
+        }
+
+        return new([.. parts]);
+    }
+}
 
 /// <summary>A section of the review, with Apply all and Skip all for its changes.</summary>
 public sealed class SchemaImportSection
@@ -466,7 +493,9 @@ public sealed class SchemaImportViewModel : INotifyPropertyChanged
                                            or SchemaImportChangeKind.RemoveDependency &&
                                        item.Change.Entity.ExistingId is not null)
                 .GroupBy(static item => item.Change.Entity.Name)
-                .Select(static group => new SchemaImportCard(group.Key, group.ToArray())));
+                .Select(group => new SchemaImportCard(group.Key, group.ToArray(),
+                    plan.DependencyComparisons.FirstOrDefault(comparison =>
+                        comparison.Entity.ExistingId == group.First().Change.Entity.ExistingId))));
         AddSection("New entities", "The file names these entities; the schema doesn't have them yet.",
             items.Where(static item => item.Change.Kind == SchemaImportChangeKind.AddEntity)
                 .Select(item => new SchemaImportCard(item.Change.Entity.Name,

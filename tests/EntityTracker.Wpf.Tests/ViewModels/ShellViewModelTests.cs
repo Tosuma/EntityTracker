@@ -2061,6 +2061,14 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 SchemaImportUnchanged customer = Assert.Single(import.Unchanged);
                 Assert.Equal(("customer", "Customer"), (customer.Name, customer.WrittenAs));
                 Assert.Equal("Unchanged (1)", import.UnchangedHeader);
+                // A card of changed dependencies shows them now and in the file, to compare with the changes.
+                SchemaImportCard orderCard = Assert.Single(import.Sections[1].Cards, static card => card.Title == "order");
+                Assert.True(orderCard.HasComparison);
+                Assert.Equal(("Now: customer (removed)", "In the file: Nothing"),
+                    (orderCard.NowText!.PlainText, orderCard.InFileText!.PlainText));
+                Assert.Equal("customer", Assert.Single(orderCard.NowText.Parts, static part => part.IsEntityName).Text);
+                Assert.All(import.Sections.Where(static section => section.Title != "Changed dependencies")
+                    .SelectMany(static section => section.Cards), static card => Assert.False(card.HasComparison));
 
                 SchemaImportChangeItem Item(SchemaImportChangeKind kind, string entity, string? dependency = null) =>
                     import.Sections.SelectMany(static section => section.Changes).Single(item =>
