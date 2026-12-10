@@ -152,7 +152,7 @@ developer from the Project dashboard ends all their open assignments, including 
 entities. The active and archived overviews show each current Developer separately. Use the
 **Responsible dev** column filter to find one or more Developers or **(Blank)** for unassigned
 entities. All overview column filters start with no checked values, which shows all rows. Check
-the values you want and choose **Apply**; **Clear filter** unchecks them and keeps the menu open.
+the values you want and choose **Apply**; **Clear** unchecks them and keeps the menu open.
 Ordinary search includes current Developer initials and display names by default; turn off
 **Search responsible names** in Settings to search entity names only.
 

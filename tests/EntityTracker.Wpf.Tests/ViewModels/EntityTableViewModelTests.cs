@@ -552,6 +552,44 @@ public sealed class EntityTableViewModelTests
     }
 
     [Fact]
+    public void FilterSortButton_CyclesAscendingDescendingAndOffWhileThePopupStaysOpen()
+    {
+        // #253: the popup has one sort button that cycles like the Entity header.
+        EntityTableViewModel table = EntityTableViewModel.CreateActive();
+        table.ReplaceSourceItems(
+        [
+            Row(1, "Reconciled", "", "", DevelopmentStatus.Reconciled, EntityWorkflowState.Reconciled),
+            Row(2, "Not started", "", "", DevelopmentStatus.NotStarted, EntityWorkflowState.Blocked),
+            Row(3, "In progress", "", "", DevelopmentStatus.InProgress, EntityWorkflowState.InProgress)
+        ]);
+        OverviewColumnFilterState status = table.StatusFilter;
+        status.OpenCommand.Execute(null);
+        status.Options.Single(option => option.DisplayName == "Reconciled").IsSelected = true;
+        Assert.Equal("Sort ascending", status.SortDescription);
+
+        status.CycleSortCommand.Execute(null);
+        Assert.True(status.IsSortAscending);
+        Assert.Equal("Sorted ascending. Click to sort descending.", status.SortDescription);
+        Assert.Equal(["Not started", "In progress", "Reconciled"], table.Items.Select(row => row.SourceName));
+
+        status.CycleSortCommand.Execute(null);
+        Assert.True(status.IsSortDescending);
+        Assert.Equal("Sorted descending. Click to remove the sort.", status.SortDescription);
+        Assert.Equal(["Reconciled", "In progress", "Not started"], table.Items.Select(row => row.SourceName));
+
+        status.CycleSortCommand.Execute(null);
+        Assert.False(status.IsSorted);
+        Assert.Equal("Sort ascending", status.SortDescription);
+        Assert.Equal(["Reconciled", "Not started", "In progress"], table.Items.Select(row => row.SourceName));
+
+        // Sorting neither closes the popup nor discards or applies the values checked in it.
+        Assert.True(status.IsOpen);
+        Assert.True(status.Options.Single(option => option.DisplayName == "Reconciled").IsSelected);
+        Assert.False(status.IsApplied);
+        Assert.False(table.ResponsibleDeveloperFilter.CycleSortCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void WorkStatusFilter_ShowsPendingReworkAsReady()
     {
         EntityTableViewModel table = EntityTableViewModel.CreateActive();

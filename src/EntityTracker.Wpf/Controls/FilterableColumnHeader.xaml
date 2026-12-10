@@ -89,60 +89,38 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- The title, with the sort commands as icon buttons beside it so the value list keeps
-                         the room. The icon of the active direction takes the accent. -->
+                    <!-- The title, with one sort button beside it that cycles as the Entity header does:
+                         ascending, descending, then no sort. Its icon shows the current sort, in the accent
+                         while the column is sorted, and its tooltip says what the next click does. -->
                     <DockPanel Margin="0,0,0,10" LastChildFill="True">
-                        <StackPanel x:Name="SortButtons"
-                                    DockPanel.Dock="Right"
-                                    Margin="8,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Orientation="Horizontal"
-                                    Visibility="{Binding CanSort, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Button AutomationProperties.Name="Sort ascending"
-                                    Command="{Binding SortAscendingCommand}"
-                                    Style="{StaticResource IconButtonStyle}"
-                                    ToolTip="Sort ascending">
-                                <controls:Icon Size="16" IconKey="Icon.ArrowSortUp">
-                                    <controls:Icon.Style>
-                                        <Style TargetType="controls:Icon">
-                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSortAscending}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </controls:Icon.Style>
-                                </controls:Icon>
-                            </Button>
-                            <Button Margin="2,0,0,0"
-                                    AutomationProperties.Name="Sort descending"
-                                    Command="{Binding SortDescendingCommand}"
-                                    Style="{StaticResource IconButtonStyle}"
-                                    ToolTip="Sort descending">
-                                <controls:Icon Size="16" IconKey="Icon.ArrowSortDown">
-                                    <controls:Icon.Style>
-                                        <Style TargetType="controls:Icon">
-                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSortDescending}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </controls:Icon.Style>
-                                </controls:Icon>
-                            </Button>
-                            <Button Margin="2,0,0,0"
-                                    AutomationProperties.Name="Clear sort"
-                                    Command="{Binding ClearSortCommand}"
-                                    Style="{StaticResource IconButtonStyle}"
-                                    ToolTip="Clear sort">
-                                <controls:Icon Size="16"
-                                               IconKey="Icon.Dismiss"
-                                               Foreground="{DynamicResource Brush.Text.Secondary}" />
-                            </Button>
-                        </StackPanel>
+                        <Button x:Name="SortButton"
+                                DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding SortDescription}"
+                                Command="{Binding CycleSortCommand}"
+                                Style="{StaticResource IconButtonStyle}"
+                                ToolTip="{Binding SortDescription}"
+                                Visibility="{Binding CanSort, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <controls:Icon Size="16">
+                                <controls:Icon.Style>
+                                    <Style TargetType="controls:Icon">
+                                        <Setter Property="IconKey" Value="Icon.ArrowSort" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSortAscending}" Value="True">
+                                                <Setter Property="IconKey" Value="Icon.ArrowSortUp" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSortDescending}" Value="True">
+                                                <Setter Property="IconKey" Value="Icon.ArrowSortDown" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </controls:Icon.Style>
+                            </controls:Icon>
+                        </Button>
                         <TextBlock VerticalAlignment="Center"
                                    FontSize="15"
                                    FontWeight="SemiBold"
@@ -193,12 +171,13 @@
 
                     <Separator Grid.Row="3" Margin="0,9" />
 
-                    <DockPanel Grid.Row="4">
+                    <DockPanel Grid.Row="4" LastChildFill="False">
                         <Button DockPanel.Dock="Left"
                                 Command="{Binding ClearFilterCommand}"
-                                Content="Clear filter"
+                                Content="Clear"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
                                 Command="{Binding ApplyCommand}"
                                 Content="Apply"
                                 Style="{StaticResource PrimaryButtonStyle}" />

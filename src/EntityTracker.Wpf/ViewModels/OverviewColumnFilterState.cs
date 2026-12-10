@@ -36,6 +36,7 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
         ClearSortCommand = new RelayCommand(
             ClearSort,
             () => CanSort && IsSorted);
+        CycleSortCommand = new RelayCommand(CycleSort, () => CanSort);
     }
 
     public OverviewColumnKey Key { get; }
@@ -115,6 +116,12 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
 
     public bool IsSortDescending => SortDirection == OverviewSortDirection.Descending;
 
+    /// <summary>What the popup's sort button does next, for its tooltip and automation name.</summary>
+    public string SortDescription =>
+        IsSortAscending ? "Sorted ascending. Click to sort descending."
+        : IsSortDescending ? "Sorted descending. Click to remove the sort."
+        : "Sort ascending";
+
     public ICommand OpenCommand { get; }
 
     public ICommand ApplyCommand { get; }
@@ -126,6 +133,12 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
     public ICommand SortDescendingCommand { get; }
 
     public ICommand ClearSortCommand { get; }
+
+    /// <summary>
+    /// Moves to the next sort, as the Entity header does: ascending, then descending, then none. The popup
+    /// stays open, so the next click continues the cycle.
+    /// </summary>
+    public ICommand CycleSortCommand { get; }
 
     internal abstract bool Matches(EntityOverviewRow row);
 
@@ -154,6 +167,7 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
         OnPropertyChanged(nameof(SortDirection));
         OnPropertyChanged(nameof(IsSortAscending));
         OnPropertyChanged(nameof(IsSortDescending));
+        OnPropertyChanged(nameof(SortDescription));
         ((RelayCommand)ClearSortCommand).NotifyCanExecuteChanged();
     }
 
@@ -195,6 +209,22 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
     {
         _owner.ClearSort();
         IsOpen = false;
+    }
+
+    private void CycleSort()
+    {
+        if (IsSortAscending)
+        {
+            _owner.SetSort(Key, OverviewSortDirection.Descending);
+        }
+        else if (IsSortDescending)
+        {
+            _owner.ClearSort();
+        }
+        else
+        {
+            _owner.SetSort(Key, OverviewSortDirection.Ascending);
+        }
     }
 
     private void RefreshVisibleOptions()
