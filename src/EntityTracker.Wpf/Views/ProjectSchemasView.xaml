@@ -768,6 +768,14 @@
                                                         <Border Style="{StaticResource ReviewItemCardStyle}">
                                                             <StackPanel>
                                                                 <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                                <!-- What the entity depends on now and in the file, to compare with the changes. -->
+                                                                <StackPanel x:Name="SchemaImportComparison"
+                                                                            Visibility="{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                    <controls:EntityNameTextBlock Margin="0,6,0,0" TextWrapping="Wrap"
+                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding NowText}" />
+                                                                    <controls:EntityNameTextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding InFileText}" />
+                                                                </StackPanel>
                                                                 <ItemsControl ItemsSource="{Binding Changes}">
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>

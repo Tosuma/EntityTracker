@@ -62,6 +62,38 @@ public sealed class SchemaImportPlannerTests
     }
 
     [Fact]
+    public void AnEntityWhoseDependenciesChange_ListsThemNowAndInTheFile_ToCompare()
+    {
+        SchemaContent schema = Content(
+            ("Order", ["Inventory", "Customer", "Billing"]),
+            ("Customer", []),
+            ("Billing", []),
+            ("Inventory", []),
+            ("Product", ["Customer"]));
+
+        SchemaImportPlan plan = SchemaImportPlanner.Plan(schema, File(
+                ("order", "Customer; Billing; Shipping"),
+                ("Product", "Customer"),
+                ("Customer", "")),
+            SchemaImportMode.Partial, EntityNamingStyle.PascalCase);
+
+        // Only Order changes: Product and Customer have the dependencies the file gives them.
+        SchemaImportDependencyComparison comparison = Assert.Single(plan.DependencyComparisons);
+        Assert.Equal("Order", comparison.Entity.Name);
+        Assert.Equal([new("Billing", false), new("Customer", false), new SchemaImportDependencyName("Inventory", true)],
+            comparison.Now);
+        Assert.Equal([new("Billing", false), new("Customer", false), new SchemaImportDependencyName("Shipping", true)],
+            comparison.InFile);
+
+        // An entity that loses every dependency is compared with an empty list.
+        SchemaImportPlan cleared = SchemaImportPlanner.Plan(schema, File(("Product", "")),
+            SchemaImportMode.Partial, EntityNamingStyle.PascalCase);
+        SchemaImportDependencyComparison product = Assert.Single(cleared.DependencyComparisons);
+        Assert.Equal([new SchemaImportDependencyName("Customer", true)], product.Now);
+        Assert.Empty(product.InFile);
+    }
+
+    [Fact]
     public void RowsForTheSameEntityMerge_SoAnEdgeListWorks()
     {
         SchemaImportPlan plan = SchemaImportPlanner.Plan(null, File(
