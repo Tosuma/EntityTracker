@@ -318,7 +318,9 @@ depend on. A name in the file finds the schema's entity in any spelling — `cus
 `CustomerOrder` and `Customer order` are the same entity — and keeps the schema's spelling; entities
 the import adds are named in the schema's naming style.
 
-Nothing changes until you select **Import**. The review lists every change, and each one is decided
+A new schema has nothing to review, since everything in the file is new: **Create schema** makes it
+from the whole file at once. Importing into a schema is reviewed first, and nothing changes until you
+select **Import**. The review lists every change, and each one is decided
 with **Apply** or **Skip**; nothing is chosen for you, and each section has **Apply all** and **Skip
 all**. Entities the import would remove come first, then changed dependencies, then new entities;
 entities that stay as they are sit folded away under **Unchanged**. Each entity with changed
@@ -327,7 +329,8 @@ adds marked, so you can compare the two before deciding. Choices that depend on 
 follow along: skipping a new entity skips the dependencies on it, and removing an entity removes the
 dependencies on it. A name that matches more than one entity asks which one it means. A file with a
 problem, such as an entity depending on itself or a dependency loop, can't be imported until it is
-fixed. **Cancel** discards the import, and asks to be pressed again once you have decided anything.
+fixed; for a new schema, the review opens only to show it. **Cancel** discards the import, and asks
+to be pressed again once you have decided anything.
 An import is refused, and changes nothing, if the schema changed after the review.
 
 ![The import's first step: the file's format, the chosen file and how to import it](images/light/schema-import-file.png)

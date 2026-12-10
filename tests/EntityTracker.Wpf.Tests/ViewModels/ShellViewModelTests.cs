@@ -1973,7 +1973,7 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
-    public async Task SchemaImport_CreatesASchemaFromAFile_ThenReviewsAFullImportChangeByChange()
+    public async Task SchemaImport_CreatesASchemaFromAFileWithoutAReview_ThenReviewsAFullImportChangeByChange()
     {
         string folder = Directory.CreateTempSubdirectory("entitytracker-import-").FullName;
         (Dispatcher dispatcher, Thread _) = StartUiThread();
@@ -1989,7 +1989,9 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 await using ShellHarness harness = await ShellHarness.CreateAsync();
                 string bad = Path.Combine(folder, "bad.csv");
                 await File.WriteAllTextAsync(bad, "Order,Customer\n");
-                QueuedImportFiles files = new(first, bad, second);
+                string loop = Path.Combine(folder, "loop.csv");
+                await File.WriteAllTextAsync(loop, "Entity,Depends on\nOrder,Customer\nCustomer,Order\n");
+                QueuedImportFiles files = new(loop, first, first, bad, second);
                 using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
                     lastProjectId: harness.DefaultProject.Id), new RecordingDiscardConfirmation(true),
                     schemaImportFiles: files);
@@ -2004,9 +2006,24 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 page.ImportSchemaCommand.Execute(null);
                 Assert.True(import.IsOptionsStep);
                 Assert.Equal(("No file chosen", "Choose file", false), (import.FileText, import.ChooseFileLabel, import.CanContinue));
+                Assert.Equal(("Create schema", "Choose a file in the format below. Nothing changes until you select Create schema."),
+                    (import.ContinueLabel, import.Description));
+                // A file with a problem opens the review to show it, and can't be imported.
                 import.ChooseFileCommand.Execute(null);
                 await WaitUntilAsync(() => import.HasFile);
                 Assert.Equal(["*.csv", "*.xlsx"], files.Patterns);
+                Assert.Equal("loop", import.NewSchemaName);
+                import.ContinueCommand.Execute(null);
+                await WaitUntilAsync(() => import.IsReviewStep);
+                Assert.Contains("form a loop", Assert.Single(import.Problems));
+                Assert.Empty(import.Sections);
+                Assert.False(import.CanImport);
+                import.BackCommand.Execute(null);
+                Assert.True(import.IsOptionsStep);
+
+                // A file without problems makes the schema at once: everything in it is new, so there is nothing to review.
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.FileText == "Sales model.csv");
                 Assert.Equal(("Sales model.csv", "Choose another file"), (import.FileText, import.ChooseFileLabel));
                 Assert.True(page.IsDialogOpen);
                 Assert.True(import.IsNewSchema);
@@ -2014,28 +2031,26 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                     (import.Title, import.NewSchemaName, import.ImportLabel));
                 import.SelectedNamingStyle = NamingStyleOption.For(EntityNamingStyle.SnakeCase);
                 import.ContinueCommand.Execute(null);
-                await WaitUntilAsync(() => import.IsReviewStep);
-                SchemaImportSection added = Assert.Single(import.Sections);
-                Assert.Equal("New entities", added.Title);
-                Assert.Equal(["customer", "order", "order_line", "product"],
-                    added.Cards.Select(static card => card.Title).Order(StringComparer.Ordinal));
-                Assert.False(import.CanImport);
-                Assert.Contains("0 of 7 changes decided", import.Summary);
-                added.ApplyAllCommand.Execute(null);
-                Assert.True(import.CanImport);
-
-                // Once something is decided, Cancel asks to be pressed again; a new decision takes that back.
-                import.CancelCommand.Execute(null);
-                Assert.Equal(("Confirm cancel", true), (import.CancelLabel, import.IsOpen));
-                added.Changes.First().IsApplied = true;
-                Assert.Equal("Cancel", import.CancelLabel);
-
-                import.ImportCommand.Execute(null);
                 await WaitUntilAsync(() => page.Editor?.SchemaName == "Sales model" && page.Editor.Rows.Count == 4);
                 Assert.False(import.IsOpen);
                 SchemaEditorViewModel editor = page.Editor!;
                 Assert.Equal(EntityNamingStyle.SnakeCase, editor.Schema.NamingStyle);
                 Assert.Equal(["customer", "order", "order_line", "product"], editor.Rows.Select(static row => row.Name).Order(StringComparer.Ordinal));
+                SchemaContent created = await harness.SchemaEditing.GetContentAsync(editor.Schema.Id);
+                Dictionary<SchemaEntityId, string> createdNames = created.Entities.ToDictionary(static e => e.Id, static e => e.Name);
+                Assert.Equal(["order>customer", "order_line>order", "order_line>product"], created.Dependencies
+                    .Select(d => $"{createdNames[d.DependentEntityId]}>{createdNames[d.DependencyEntityId]}").Order(StringComparer.Ordinal));
+
+                // A name already in use is refused on the first step, where it can be changed.
+                page.ImportSchemaCommand.Execute(null);
+                import.ChooseFileCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasFile);
+                import.ContinueCommand.Execute(null);
+                await WaitUntilAsync(() => import.HasError);
+                Assert.Contains("already reserved", import.ErrorMessage);
+                Assert.Equal((true, true, false), (import.IsOpen, import.IsOptionsStep, import.CanImport));
+                import.CancelCommand.Execute(null);
+                Assert.False(import.IsOpen);
 
                 // Into the schema, as a full schema: the mode must be chosen; the schema's style is used.
                 page.ImportIntoSchemaCommand.Execute(null);
@@ -2077,6 +2092,11 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
 
                 // Skipping a new entity skips the dependency on it; removing an entity removes the ones on it.
                 Item(SchemaImportChangeKind.AddEntity, "invoice").IsSkipped = true;
+                // Once something is decided, Cancel asks to be pressed again; a new decision takes that back.
+                import.CancelCommand.Execute(null);
+                Assert.Equal(("Confirm cancel", true), (import.CancelLabel, import.IsOpen));
+                Item(SchemaImportChangeKind.AddEntity, "invoice").IsSkipped = true;
+                Assert.Equal("Cancel", import.CancelLabel);
                 SchemaImportChangeItem invoiceOnOrder = Item(SchemaImportChangeKind.AddDependency, "invoice", "order");
                 Assert.Equal((true, true, "Skipped because invoice is skipped."),
                     (invoiceOnOrder.IsLocked, invoiceOnOrder.IsSkipped, invoiceOnOrder.LockReason));
