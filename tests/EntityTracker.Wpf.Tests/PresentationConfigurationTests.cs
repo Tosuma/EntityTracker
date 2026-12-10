@@ -2035,6 +2035,59 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void FilterPopup_SortsWithOneCyclingIconButtonOnTheTitleRowSoTheValueListKeepsTheRoom()
+    {
+        // #253: the text sort buttons and the hint wrapped onto several rows, leaving room for only three values.
+        // One button now cycles the sort like the Entity header, and its icon shows the current sort.
+        XDocument header = LoadWpfXaml("Controls", "FilterableColumnHeader.xaml");
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        string icons = File.ReadAllText(Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf", "Themes", "EntityTrackerIcons.xaml"));
+
+        XElement sortButton = Assert.Single(header.Descendants(), element =>
+            (string?)element.Attribute(x + "Name") == "SortButton");
+        Assert.Equal("{Binding CycleSortCommand}", (string?)sortButton.Attribute("Command"));
+        Assert.Equal("{StaticResource IconButtonStyle}", (string?)sortButton.Attribute("Style"));
+        Assert.Equal("{Binding SortDescription}", (string?)sortButton.Attribute("ToolTip"));
+        Assert.Equal("{Binding SortDescription}", (string?)sortButton.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{Binding CanSort, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)sortButton.Attribute("Visibility"));
+        Assert.Equal("DockPanel", sortButton.Parent!.Name.LocalName);
+        Assert.Contains(sortButton.Parent.Elements(), element =>
+            element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == "{Binding Title}");
+
+        // Unsorted, ascending and descending each have their own icon.
+        XElement iconStyle = Assert.Single(sortButton.Descendants(), element => element.Name.LocalName == "Style");
+        string IconFor(XElement parent) => (string)Assert.Single(parent.Elements(), element =>
+            element.Name.LocalName == "Setter" && (string?)element.Attribute("Property") == "IconKey").Attribute("Value")!;
+        Assert.Equal("Icon.ArrowSort", IconFor(iconStyle));
+        XElement[] triggers = iconStyle.Descendants().Where(element => element.Name.LocalName == "DataTrigger").ToArray();
+        Assert.Equal("Icon.ArrowSortUp", IconFor(Assert.Single(triggers, t => (string?)t.Attribute("Binding") == "{Binding IsSortAscending}")));
+        Assert.Equal("Icon.ArrowSortDown", IconFor(Assert.Single(triggers, t => (string?)t.Attribute("Binding") == "{Binding IsSortDescending}")));
+        foreach (string icon in new[] { "Icon.ArrowSort", "Icon.ArrowSortUp", "Icon.ArrowSortDown" })
+        {
+            Assert.Contains($"x:Key=\"{icon}\"", icons, StringComparison.Ordinal);
+        }
+
+        // Clear and Apply sit at opposite ends of the footer, not side by side.
+        XElement apply = Assert.Single(header.Descendants(), element =>
+            element.Name.LocalName == "Button" && (string?)element.Attribute("Content") == "Apply");
+        Assert.Equal("False", (string?)apply.Parent!.Attribute("LastChildFill"));
+        Assert.Equal("Right", (string?)apply.Attribute("DockPanel.Dock"));
+        XElement clear = Assert.Single(apply.Parent.Elements(), element => (string?)element.Attribute("Command") == "{Binding ClearFilterCommand}");
+        Assert.Equal("Clear", (string?)clear.Attribute("Content"));
+
+        string text = header.ToString(SaveOptions.DisableFormatting);
+        Assert.DoesNotContain("Select values, then Apply", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Content=\"Ascending\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Icon.Dismiss", text, StringComparison.Ordinal);
+
+        XElement popupSurface = Assert.Single(header.Descendants(), element =>
+            element.Name.LocalName == "Border" && (string?)element.Attribute("Width") == "300");
+        Assert.Equal("520", (string?)popupSurface.Attribute("MaxHeight"));
+        XElement valueList = Assert.Single(header.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+        Assert.Equal("320", (string?)valueList.Attribute("MaxHeight"));
+    }
+
+    [Fact]
     public void ColumnHeaders_UseTheFlatHeaderButtonAndTakeClicksOnTheWholeHeader()
     {
         // The whole header takes the click, so the button draws no box of its own.

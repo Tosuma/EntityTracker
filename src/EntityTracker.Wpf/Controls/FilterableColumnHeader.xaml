@@ -69,7 +69,7 @@
                Closed="OnPopupClosed"
                PreviewKeyDown="OnPopupPreviewKeyDown">
             <Border Width="300"
-                    MaxHeight="430"
+                    MaxHeight="520"
                     Margin="0,3,0,0"
                     Padding="16"
                     AutomationProperties.Name="{Binding Title, StringFormat=Filter options for {0}}"
@@ -84,56 +84,62 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Margin="0,0,0,12">
-                        <TextBlock FontSize="15"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Brush.Text.Primary}"
-                                   Text="{Binding Title}" />
-                        <TextBlock Margin="0,3,0,0"
-                                   Foreground="{DynamicResource Brush.Text.Secondary}"
-                                   Text="Select values, then Apply. None shows all."
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="1"
+                    <!-- The title, with one sort button beside it that cycles as the Entity header does:
+                         ascending, descending, then no sort. Its icon shows the current sort, in the accent
+                         while the column is sorted, and its tooltip says what the next click does. -->
+                    <DockPanel Margin="0,0,0,10" LastChildFill="True">
+                        <Button x:Name="SortButton"
+                                DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding SortDescription}"
+                                Command="{Binding CycleSortCommand}"
+                                Style="{StaticResource IconButtonStyle}"
+                                ToolTip="{Binding SortDescription}"
                                 Visibility="{Binding CanSort, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Margin="0,0,0,6"
+                            <controls:Icon Size="16">
+                                <controls:Icon.Style>
+                                    <Style TargetType="controls:Icon">
+                                        <Setter Property="IconKey" Value="Icon.ArrowSort" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSortAscending}" Value="True">
+                                                <Setter Property="IconKey" Value="Icon.ArrowSortUp" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSortDescending}" Value="True">
+                                                <Setter Property="IconKey" Value="Icon.ArrowSortDown" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </controls:Icon.Style>
+                            </controls:Icon>
+                        </Button>
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="15"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Brush.Text.Primary}"
-                                   Text="Sort" />
-                        <WrapPanel Margin="0,0,0,10">
-                            <Button Margin="0,0,6,6"
-                                    Command="{Binding SortAscendingCommand}"
-                                    Content="Ascending"
-                                    Style="{StaticResource SecondaryButtonStyle}" />
-                            <Button Margin="0,0,6,6"
-                                    Command="{Binding SortDescendingCommand}"
-                                    Content="Descending"
-                                    Style="{StaticResource SecondaryButtonStyle}" />
-                            <Button Margin="0,0,0,6"
-                                    Command="{Binding ClearSortCommand}"
-                                    Content="Clear sort"
-                                    Style="{StaticResource SecondaryButtonStyle}" />
-                        </WrapPanel>
-                    </StackPanel>
+                                   Text="{Binding Title}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
 
                     <TextBox x:Name="FilterSearchTextBox"
                              controls:Placeholder.Text="Search values"
-                             Grid.Row="2"
+                             Grid.Row="1"
                              Margin="0,0,0,8"
                              Padding="7,5"
                              AutomationProperties.Name="Search filter values"
                              Text="{Binding OptionSearchQuery, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="Search values" />
 
-                    <ScrollViewer Grid.Row="3"
-                                  MaxHeight="220"
+                    <ScrollViewer Grid.Row="2"
+                                  MaxHeight="320"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding VisibleOptions}">
@@ -163,14 +169,15 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <Separator Grid.Row="4" Margin="0,9" />
+                    <Separator Grid.Row="3" Margin="0,9" />
 
-                    <DockPanel Grid.Row="5">
+                    <DockPanel Grid.Row="4" LastChildFill="False">
                         <Button DockPanel.Dock="Left"
                                 Command="{Binding ClearFilterCommand}"
-                                Content="Clear filter"
+                                Content="Clear"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
                                 Command="{Binding ApplyCommand}"
                                 Content="Apply"
                                 Style="{StaticResource PrimaryButtonStyle}" />
