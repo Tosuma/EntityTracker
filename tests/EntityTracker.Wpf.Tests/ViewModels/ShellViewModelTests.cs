@@ -696,6 +696,28 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
+    public async Task HideNotRelevant_OpensAsSavedAndAChangeReachesTheOpenTracker()
+    {
+        await using ShellHarness harness = await ShellHarness.CreateAsync();
+        await harness.SettingsStore.SaveHideNotRelevantEntitiesAsync(true);
+        NotRelevantSettingsViewModel notRelevant = new(harness.SettingsStore,
+            (await harness.SettingsStore.LoadAsync()).Settings);
+        using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
+            lastProjectId: harness.DefaultProject.Id, lastTrackerId: harness.DefaultTracker.Id),
+            new RecordingDiscardConfirmation(true), notRelevant: notRelevant);
+        await shell.InitializeAsync();
+        MainWindowViewModel workspace = Assert.IsType<MainWindowViewModel>(shell.CurrentWorkspace);
+        Assert.True(workspace.ActiveTable.HideNotRelevant);
+        Assert.True(workspace.DependencyGraph.HideNotRelevant);
+
+        notRelevant.ToggleCommand.Execute(null);
+        await WaitUntilAsync(() => !notRelevant.IsBusy && !workspace.ActiveTable.HideNotRelevant);
+        Assert.False(workspace.ArchivedTable.HideNotRelevant);
+        Assert.False(workspace.DependencyGraph.HideNotRelevant);
+        Assert.False((await harness.SettingsStore.LoadAsync()).Settings.HideNotRelevantEntities);
+    }
+
+    [Fact]
     public async Task GraphView_OpensAsSavedAndRemembersAChangeMadeInTheGraph()
     {
         await using ShellHarness harness = await ShellHarness.CreateAsync();
@@ -2505,7 +2527,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
             DependencyGraphSettingsViewModel? graphSettings = null,
             ProjectAutoSyncService? autoSync = null,
             ISchemaImportFilePicker? schemaImportFiles = null,
-            ISchemaExportFilePicker? schemaExportFiles = null) => new(
+            ISchemaExportFilePicker? schemaExportFiles = null,
+            NotRelevantSettingsViewModel? notRelevant = null) => new(
                 _projects,
                 _trackers,
                 _dashboardFactory,
@@ -2531,7 +2554,8 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
                 schemaExportWriter: schemaExportFiles is null
                     ? null
                     : new EntityTracker.Infrastructure.Schemas.SchemaExportFileWriter(),
-                schemaExportFiles: schemaExportFiles);
+                schemaExportFiles: schemaExportFiles,
+                notRelevant: notRelevant);
 
         public Task<ProjectDeveloper> CreateDeveloperAsync(string initials) =>
             _developers.CreateAsync(DefaultProject.Id, initials);

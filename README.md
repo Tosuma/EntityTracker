@@ -469,6 +469,11 @@ sibling Tracker. It stays in the Overview and the graph, drawn hollow with a das
 progress history. The Overview counts it on its own card, and the Tracker comparison shows it as a
 status, not as missing, and doesn't flag the difference.
 
+Turn on **Hide Not relevant entities** in **Settings → Tracker** to leave Not relevant entities out of
+the Overview tables and the dependency graph. They still count on the Not relevant card and in progress as
+before; select that card, or choose Not relevant in the Status filter, to show them. Searching the graph
+for one still selects and shows it, and **Shown entities** exports leave hidden ones out.
+
 ![EntityTracker Responsible dev filter with separate Project Developers and a Blank option](images/light/overview-filter-flyout.png)
 
 ![EntityTracker overview filtered by the entity name unit](images/light/overview-search.png)

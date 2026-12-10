@@ -111,7 +111,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         SchemaImportService? schemaImport = null,
         ISchemaImportFilePicker? schemaImportFiles = null,
         ISchemaExportFileWriter? schemaExportWriter = null,
-        ISchemaExportFilePicker? schemaExportFiles = null)
+        ISchemaExportFilePicker? schemaExportFiles = null,
+        NotRelevantSettingsViewModel? notRelevant = null)
     {
         _schemaExportWriter = schemaExportWriter;
         _schemaExportFiles = schemaExportFiles;
@@ -165,6 +166,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         DueDates = dueDates;
         if (DueDates is not null)
             DueDates.Changed += OnDueDatesChanged;
+        NotRelevant = notRelevant;
+        if (NotRelevant is not null)
+            NotRelevant.Changed += OnNotRelevantChanged;
         GraphSettings = graphSettings;
         if (GraphSettings is not null)
             GraphSettings.Changed += OnGraphSettingsChanged;
@@ -318,6 +322,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
     public ResponsibilitySearchSettingsViewModel? ResponsibilitySearch { get; }
 
     public DueDateSettingsViewModel? DueDates { get; }
+
+    /// <summary>Whether Tracker overviews and the dependency graph hide Not relevant entities.</summary>
+    public NotRelevantSettingsViewModel? NotRelevant { get; }
 
     /// <summary>Gets Settings › About's log folder and detailed logging switch.</summary>
     public DiagnosticsSettingsViewModel? Diagnostics { get; }
@@ -1170,6 +1177,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
                     workspace.SetSearchResponsibleNames(
                         ResponsibilitySearch?.IsEnabled ?? true);
                     workspace.SetShowInheritedDueDates(DueDates?.IsEnabled ?? false);
+                    workspace.SetHideNotRelevant(NotRelevant?.IsEnabled ?? false);
                     ApplyGraphSettings(workspace);
                     workspace.DependencyGraph.PropertyChanged += OnDependencyGraphPropertyChanged;
                     workspace.PersistedStateChanged += OnWorkspacePersistedStateChanged;
@@ -1513,6 +1521,12 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
             workspace.SetShowInheritedDueDates(enabled);
     }
 
+    private void OnNotRelevantChanged(object? sender, bool enabled)
+    {
+        foreach (MainWindowViewModel workspace in _workspaces.Values)
+            workspace.SetHideNotRelevant(enabled);
+    }
+
     private async Task SetSettingsProjectAsync(Project? project,
         CancellationToken cancellationToken = default)
     {
@@ -1674,6 +1688,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
             ResponsibilitySearch.Changed -= OnResponsibilitySearchChanged;
         if (DueDates is not null)
             DueDates.Changed -= OnDueDatesChanged;
+        if (NotRelevant is not null)
+            NotRelevant.Changed -= OnNotRelevantChanged;
         if (GraphSettings is not null)
             GraphSettings.Changed -= OnGraphSettingsChanged;
         foreach (ProjectDashboardViewModel dashboard in _projectDashboards.Values)

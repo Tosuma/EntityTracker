@@ -72,7 +72,7 @@ public sealed class EntityTrackerSettingsStore
                     current.AutoSyncIntervalMinutes,
                     current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                     current.OverviewExportRows, current.OverviewCsvSeparator,
-                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates),
+                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities),
                 cancellationToken);
         }
         finally
@@ -104,7 +104,7 @@ public sealed class EntityTrackerSettingsStore
                     current.AutoSyncIntervalMinutes,
                     current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                     current.OverviewExportRows, current.OverviewCsvSeparator,
-                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates),
+                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities),
                 cancellationToken);
         }
         finally
@@ -126,7 +126,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, enabled, intervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates),
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities),
                 cancellationToken);
         }
         finally { _gate.Release(); }
@@ -143,7 +143,23 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, enabled), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, enabled, current.HideNotRelevantEntities), cancellationToken);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task SaveHideNotRelevantEntitiesAsync(bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            EntityTrackerSettings current = await LoadSettingsForUpdateAsync(cancellationToken);
+            await WriteAsync(new EntityTrackerSettings(current.Appearance,
+                current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
+                current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
+                current.OverviewExportRows, current.OverviewCsvSeparator,
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, enabled), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -159,7 +175,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, enabled, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -178,7 +194,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, choices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -193,7 +209,7 @@ public sealed class EntityTrackerSettingsStore
             await WriteAsync(new EntityTrackerSettings(current.Appearance, current.LastProjectId,
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices, rows, separator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates),
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities),
                 cancellationToken);
         }
         finally { _gate.Release(); }
@@ -210,7 +226,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator, enabled,
-                current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -226,7 +242,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, enabled, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                current.AnimateDependencyGraph, enabled, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -242,7 +258,7 @@ public sealed class EntityTrackerSettingsStore
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView,
-                current.SolarHighlightMode, current.TreeHighlightMode, enabled, current.ShowInheritedDueDates), cancellationToken);
+                current.SolarHighlightMode, current.TreeHighlightMode, enabled, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -260,7 +276,7 @@ public sealed class EntityTrackerSettingsStore
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, view,
-                current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -280,7 +296,7 @@ public sealed class EntityTrackerSettingsStore
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView,
                 view == DependencyGraphView.Tree ? current.SolarHighlightMode : mode,
-                view == DependencyGraphView.Tree ? mode : current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates), cancellationToken);
+                view == DependencyGraphView.Tree ? mode : current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -389,6 +405,7 @@ public sealed class EntityTrackerSettingsStore
             TreeHighlightMode = settings.TreeHighlightMode.ToString(),
             DetailedLogging = settings.DetailedLogging,
             ShowInheritedDueDates = settings.ShowInheritedDueDates,
+            HideNotRelevantEntities = settings.HideNotRelevantEntities,
             ProjectDeveloperChoices = settings.ProjectDeveloperChoices.ToDictionary(
                 pair => pair.Key.Value.ToString("D"), pair => pair.Value.Value.ToString("D"))
         };
@@ -449,7 +466,8 @@ public sealed class EntityTrackerSettingsStore
             ParseHighlightMode(document.SolarHighlightMode, DependencyHighlightMode.Dependencies, "solar system", warnings),
             ParseHighlightMode(document.TreeHighlightMode, DependencyHighlightMode.DirectLinks, "tree", warnings),
             document.DetailedLogging ?? false,
-            document.ShowInheritedDueDates ?? false);
+            document.ShowInheritedDueDates ?? false,
+            document.HideNotRelevantEntities ?? false);
     }
 
     /// <summary>Reads a highlight mode by name; an unknown value falls back to that view's default.</summary>
@@ -633,6 +651,8 @@ public sealed class EntityTrackerSettingsStore
         public bool? DetailedLogging { get; init; }
 
         public bool? ShowInheritedDueDates { get; init; }
+
+        public bool? HideNotRelevantEntities { get; init; }
 
         public string? SolarHighlightMode { get; init; }
 

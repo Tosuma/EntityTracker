@@ -23,7 +23,8 @@ public sealed class EntityTrackerSettings
         DependencyHighlightMode solarHighlightMode = DependencyHighlightMode.Dependencies,
         DependencyHighlightMode treeHighlightMode = DependencyHighlightMode.DirectLinks,
         bool detailedLogging = false,
-        bool showInheritedDueDates = false)
+        bool showInheritedDueDates = false,
+        bool hideNotRelevantEntities = false)
     {
         if (!Enum.IsDefined(appearance))
         {
@@ -59,6 +60,7 @@ public sealed class EntityTrackerSettings
         TreeHighlightMode = treeHighlightMode;
         DetailedLogging = detailedLogging;
         ShowInheritedDueDates = showInheritedDueDates;
+        HideNotRelevantEntities = hideNotRelevantEntities;
     }
 
     public ApplicationAppearance Appearance { get; }
@@ -96,6 +98,12 @@ public sealed class EntityTrackerSettings
     /// depend on it, when that is earlier than its own. Off, it shows only the entity's own due date.
     /// </summary>
     public bool ShowInheritedDueDates { get; }
+
+    /// <summary>
+    /// Gets whether a Tracker's overview tables and dependency graph leave out Not relevant entities until the
+    /// Not relevant card or the Status filter asks for them. Progress counts them as before.
+    /// </summary>
+    public bool HideNotRelevantEntities { get; }
 
     /// <summary>Gets what selecting an entity highlights in the given view.</summary>
     public DependencyHighlightMode HighlightModeFor(DependencyGraphView view) =>
