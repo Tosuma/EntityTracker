@@ -88,6 +88,8 @@
                     Text="&#32;and&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
                     Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.Reworking}" Content="Reworking" /></InlineUIContainer><Run
                     Text="&#32;share a colour. The dependency graph also uses shapes to identify status." /></TextBlock>
+                <TextBlock Style="{StaticResource HelpParagraphStyle}"
+                           Text="Recon. outdated appears under the status of an entity that was reconciled and has changed since, for example after rework. Point at it to see the dates. Check the entity and set it to Reconciled again to clear it. Choose Recon. outdated in the Status filter to list them all." />
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Explore dependencies" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run

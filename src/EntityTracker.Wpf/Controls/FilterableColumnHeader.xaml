@@ -142,6 +142,14 @@
                                   MaxHeight="320"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel>
+                            <!-- An extra option, such as "Recon. outdated" on Status: it narrows together
+                                 with the values below. -->
+                            <StackPanel Visibility="{Binding HasExtraOption, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <CheckBox Margin="1,4"
+                                          Content="{Binding ExtraOption.DisplayName}"
+                                          IsChecked="{Binding ExtraOption.IsSelected}" />
+                                <Separator Margin="0,5" />
+                            </StackPanel>
                             <ItemsControl ItemsSource="{Binding VisibleOptions}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

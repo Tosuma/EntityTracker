@@ -12,6 +12,7 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
     private IReadOnlyList<OverviewFilterOption> _visibleOptions = [];
     private string _optionSearchQuery = string.Empty;
     private bool _isOpen;
+    private OverviewFilterOption? _extraOption;
 
     protected OverviewColumnFilterState(
         EntityTableViewModel owner,
@@ -67,6 +68,23 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
     }
 
     public bool HasVisibleOptions => VisibleOptions.Count > 0;
+
+    /// <summary>
+    /// A check box above the values that narrows the column by something other than its value, such as
+    /// "Recon. outdated" on the Status column. Null when the column has none, or no row it would match.
+    /// </summary>
+    public OverviewFilterOption? ExtraOption
+    {
+        get => _extraOption;
+        protected set
+        {
+            _extraOption = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasExtraOption));
+        }
+    }
+
+    public bool HasExtraOption => ExtraOption is not null;
 
     public string OptionSearchQuery
     {
@@ -194,6 +212,9 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
             option.IsSelected = false;
         }
 
+        if (ExtraOption is { } extraOption)
+            extraOption.IsSelected = false;
+
         OptionSearchQuery = string.Empty;
         ClearAppliedSelection();
         _owner.ApplyFilterChange();
@@ -244,6 +265,7 @@ public abstract class OverviewColumnFilterState : INotifyPropertyChanged
         OptionSearchQuery = string.Empty;
         Options = [];
         VisibleOptions = [];
+        ExtraOption = null;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -259,7 +281,9 @@ internal sealed class OverviewColumnFilterState<T> : OverviewColumnFilterState
     private readonly Func<T, string> _display;
     private readonly IEqualityComparer<T> _equalityComparer;
     private readonly IComparer<T> _sortComparer;
+    private readonly ExtraFilter? _extra;
     private HashSet<T>? _appliedSelection;
+    private bool _isExtraApplied;
 
     internal OverviewColumnFilterState(
         EntityTableViewModel owner,
@@ -269,19 +293,26 @@ internal sealed class OverviewColumnFilterState<T> : OverviewColumnFilterState
         Func<EntityOverviewRow, T> selector,
         Func<T, string> display,
         IEqualityComparer<T>? equalityComparer = null,
-        IComparer<T>? sortComparer = null)
+        IComparer<T>? sortComparer = null,
+        ExtraFilter? extra = null)
         : base(owner, key, title, canSort)
     {
         _selector = selector;
         _display = display;
         _equalityComparer = equalityComparer ?? EqualityComparer<T>.Default;
         _sortComparer = sortComparer ?? Comparer<T>.Default;
+        _extra = extra;
     }
 
-    public override bool IsApplied => _appliedSelection is not null;
+    public override bool IsApplied => _appliedSelection is not null || _isExtraApplied;
 
+    /// <summary>Whether the extra option (see <see cref="OverviewColumnFilterState.ExtraOption"/>) is applied.</summary>
+    internal bool IsExtraApplied => _isExtraApplied;
+
+    // The extra option narrows together with the values: a row must match both.
     internal override bool Matches(EntityOverviewRow row) =>
-        _appliedSelection is null || _appliedSelection.Contains(_selector(row));
+        (!_isExtraApplied || _extra!.Matches(row)) &&
+        (_appliedSelection is null || _appliedSelection.Contains(_selector(row)));
 
     internal override void BeginEdit(IReadOnlyList<EntityOverviewRow> candidates)
     {
@@ -304,6 +335,9 @@ internal sealed class OverviewColumnFilterState<T> : OverviewColumnFilterState
                 _display(value),
                 _appliedSelection?.Contains(value) == true))
             .ToArray());
+        ExtraOption = _extra is not null && (_isExtraApplied || candidates.Any(_extra.Matches))
+            ? new OverviewFilterOption(ExtraFilter.Marker, _extra.Label, _isExtraApplied)
+            : null;
     }
 
     internal override void CommitStagedSelection()
@@ -316,33 +350,57 @@ internal sealed class OverviewColumnFilterState<T> : OverviewColumnFilterState
         _appliedSelection = selected.Length == 0
             ? null
             : new HashSet<T>(selected, _equalityComparer);
+        _isExtraApplied = ExtraOption?.IsSelected == true;
         NotifyAppliedChanged();
     }
 
     internal override void ClearAppliedSelection()
     {
         _appliedSelection = null;
+        _isExtraApplied = false;
         NotifyAppliedChanged();
     }
 
     internal override void SetSingleAppliedValue(object value)
     {
         _appliedSelection = new HashSet<T>([(T)value], _equalityComparer);
+        _isExtraApplied = false;
         NotifyAppliedChanged();
     }
 
+    /// <summary>Applies these values; <see cref="ExtraFilter.Marker"/> among them applies the extra option.</summary>
     internal override void SetAppliedValues(IEnumerable<object> values)
     {
-        _appliedSelection = new HashSet<T>(values.Cast<T>(), _equalityComparer);
+        object[] all = values.ToArray();
+        T[] selected = all.OfType<T>().ToArray();
+        _appliedSelection = selected.Length == 0 && all.Length > 0
+            ? null
+            : new HashSet<T>(selected, _equalityComparer);
+        _isExtraApplied = _extra is not null && all.Contains(ExtraFilter.Marker);
         NotifyAppliedChanged();
     }
 
     internal override bool AppliesExactly(IEnumerable<object> values) =>
-        _appliedSelection?.SetEquals(values.Cast<T>()) == true;
+        !_isExtraApplied && _appliedSelection?.SetEquals(values.Cast<T>()) == true;
 
-    internal override IReadOnlyList<object> GetAppliedValues() =>
-        _appliedSelection?.Cast<object>().ToArray() ?? [];
+    internal override IReadOnlyList<object> GetAppliedValues()
+    {
+        List<object> values = _appliedSelection?.Cast<object>().ToList() ?? [];
+        if (_isExtraApplied)
+            values.Add(ExtraFilter.Marker);
+        return values;
+    }
 
     internal override bool IncludesAppliedValue(object value) =>
         _appliedSelection?.Contains((T)value) == true;
+}
+
+/// <summary>
+/// An extra check box on a column filter, which narrows by something other than the column's value: on the
+/// Status column, "Recon. outdated".
+/// </summary>
+internal sealed record ExtraFilter(string Label, Func<EntityOverviewRow, bool> Matches)
+{
+    /// <summary>Stands for the extra option among a filter's applied values, so a captured view keeps it.</summary>
+    internal static readonly object Marker = new();
 }

@@ -43,6 +43,30 @@
             <Setter Property="Cursor" Value="Hand" />
         </Style>
 
+        <!-- "Recon. outdated": under the status of an entity that was reconciled and has changed since.
+             Its content is the tooltip, which gives the dates. -->
+        <DataTemplate x:Key="ReconciliationOutdatedBadgeTemplate">
+            <Border Padding="7,1,8,2"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="{x:Static viewModels:ReconciliationOutdatedText.FullLabel}"
+                    AutomationProperties.HelpText="{Binding}"
+                    Background="{DynamicResource Brush.ReconciliationOutdated}"
+                    CornerRadius="8"
+                    ToolTip="{Binding}">
+                <StackPanel Orientation="Horizontal">
+                    <controls:Icon Margin="0,0,4,0"
+                                   VerticalAlignment="Center"
+                                   Size="12"
+                                   Foreground="{DynamicResource Brush.Caution}"
+                                   IconKey="Icon.Warning" />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="11"
+                               Foreground="{DynamicResource Brush.Text.Primary}"
+                               Text="{x:Static viewModels:ReconciliationOutdatedText.Label}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <DataTemplate x:Key="DevelopmentStatusBadgeTemplate">
             <!-- A hollow status (Not relevant) has no fill: a dashed edge is drawn over the badge,
                  as a Border can't be dashed. -->
@@ -166,6 +190,39 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Cells of the Overview and Archived tables: the same space above and below the content in
+             every row, whether a cell holds one line or several (a status with "Recon. outdated" under it).
+             The Fluent cell template ignores Padding, so this one passes it on; it is otherwise the same. -->
+        <Style x:Key="EntityTableCellStyle"
+               TargetType="DataGridCell"
+               BasedOn="{StaticResource EntityTrackerDataGridCellStyle}">
+            <Setter Property="Padding" Value="0,5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border x:Name="Bd"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True" />
+                                    <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1.5" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style TargetType="DataGrid" BasedOn="{StaticResource EntityTrackerDataGridStyle}">
             <EventSetter Event="PreviewMouseMove" Handler="OnDataGridPreviewMouseMove" />
@@ -531,6 +588,20 @@
                                 <TextBlock Margin="0,3,0,0"
                                            Style="{StaticResource MetricValueTextStyle}"
                                            Text="{Binding ReconciledCount}" />
+                                <!-- Reconciled entities that have changed since; hidden when there are none. -->
+                                <StackPanel Margin="0,3,0,0"
+                                            Orientation="Horizontal"
+                                            Visibility="{Binding HasReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <controls:Icon Margin="0,0,4,0"
+                                                   VerticalAlignment="Center"
+                                                   Size="12"
+                                                   Foreground="{DynamicResource Brush.Caution}"
+                                                   IconKey="Icon.Warning" />
+                                    <TextBlock VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                                               Text="{Binding ReconciliationOutdatedSummary}" />
+                                </StackPanel>
                             </StackPanel>
                         </Button>
 
@@ -680,7 +751,11 @@
 
 
                     <Grid Grid.Row="5">
+                        <!-- Rows size to their content with the same padding (EntityTableCellStyle), so a row
+                             with "Recon. outdated" under its status is taller by that badge only. -->
                         <DataGrid x:Name="OverviewDataGrid"
+                                  RowHeight="NaN"
+                                  CellStyle="{StaticResource EntityTableCellStyle}"
                                   AutomationProperties.Name="Active entities"
                                   ItemsSource="{Binding OverviewItems}"
                                   MouseDoubleClick="OnEntityDataGridMouseDoubleClick"
@@ -787,12 +862,21 @@
                                     </DataGridTemplateColumn.Header>
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <ContentControl AutomationProperties.Name="{Binding Status, StringFormat=Development status: {0}}"
-                                                            Content="{Binding DevelopmentStatus}"
-                                                            ContentTemplate="{StaticResource DevelopmentStatusBadgeTemplate}"
-                                                            Margin="4,0"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center" />
+                                            <StackPanel HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center">
+                                                <ContentControl AutomationProperties.Name="{Binding Status, StringFormat=Development status: {0}}"
+                                                                Content="{Binding DevelopmentStatus}"
+                                                                ContentTemplate="{StaticResource DevelopmentStatusBadgeTemplate}"
+                                                                Margin="4,0"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center" />
+                                                <ContentControl Margin="4,3,4,0"
+                                                                HorizontalAlignment="Center"
+                                                                Focusable="False"
+                                                                Content="{Binding ReconciliationOutdatedToolTip}"
+                                                                ContentTemplate="{StaticResource ReconciliationOutdatedBadgeTemplate}"
+                                                                Visibility="{Binding IsReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -853,8 +937,11 @@
                                 <DataGridTemplateColumn Width="30">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
+                                            <!-- The negative margin lets the button reach into the cell padding, so it
+                                                 doesn't make its row taller than the badges do. -->
                                             <Button Width="30"
                                                     Height="28"
+                                                    Margin="0,-5"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
@@ -1209,7 +1296,11 @@
                     </StackPanel>
 
                     <Grid Grid.Row="3">
+                        <!-- Rows size to their content with the same padding (EntityTableCellStyle), so a row
+                             with "Recon. outdated" under its status is taller by that badge only. -->
                         <DataGrid x:Name="ArchivedDataGrid"
+                                  RowHeight="NaN"
+                                  CellStyle="{StaticResource EntityTableCellStyle}"
                                   AutomationProperties.Name="Archived entities"
                                   ItemsSource="{Binding ArchivedItems}"
                                   MouseDoubleClick="OnEntityDataGridMouseDoubleClick"
@@ -1243,12 +1334,21 @@
                                     </DataGridTemplateColumn.Header>
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <ContentControl AutomationProperties.Name="{Binding Status, StringFormat=Development status: {0}}"
-                                                            Content="{Binding DevelopmentStatus}"
-                                                            ContentTemplate="{StaticResource DevelopmentStatusBadgeTemplate}"
-                                                            Margin="4,0"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center" />
+                                            <StackPanel HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center">
+                                                <ContentControl AutomationProperties.Name="{Binding Status, StringFormat=Development status: {0}}"
+                                                                Content="{Binding DevelopmentStatus}"
+                                                                ContentTemplate="{StaticResource DevelopmentStatusBadgeTemplate}"
+                                                                Margin="4,0"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center" />
+                                                <ContentControl Margin="4,3,4,0"
+                                                                HorizontalAlignment="Center"
+                                                                Focusable="False"
+                                                                Content="{Binding ReconciliationOutdatedToolTip}"
+                                                                ContentTemplate="{StaticResource ReconciliationOutdatedBadgeTemplate}"
+                                                                Visibility="{Binding IsReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -1300,8 +1400,11 @@
                                 <DataGridTemplateColumn Width="76" Header="Actions">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
+                                            <!-- The negative margin lets the button reach into the cell padding, so it
+                                                 doesn't make its row taller than the badges do. -->
                                             <Button Width="30"
                                                     Height="28"
+                                                    Margin="0,-5"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
@@ -1487,6 +1590,12 @@
                                 <ContentControl AutomationProperties.Name="{Binding DevelopmentStatus, StringFormat=Development status: {0}}"
                                                 Content="{Binding DevelopmentStatusValue}"
                                                 ContentTemplate="{StaticResource DevelopmentStatusBadgeTemplate}" />
+                                <ContentControl Margin="0,4,0,0"
+                                                HorizontalAlignment="Left"
+                                                Content="{Binding OverviewRow.ReconciliationOutdatedToolTip}"
+                                                ContentTemplate="{StaticResource ReconciliationOutdatedBadgeTemplate}"
+                                                Focusable="False"
+                                                Visibility="{Binding OverviewRow.IsReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </StackPanel>
                         </WrapPanel>
 
@@ -2028,6 +2137,12 @@
                                     <StackPanel>
                                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="Archived entity" />
                                         <TextBlock Margin="0,6,0,0" Text="{Binding Editor.SelectedStatusDisplay, StringFormat=Status: {0}}" />
+                                        <ContentControl Margin="0,4,0,0"
+                                                        HorizontalAlignment="Left"
+                                                        Focusable="False"
+                                                        Content="{Binding Editor.ReconciliationOutdatedToolTip}"
+                                                        ContentTemplate="{StaticResource ReconciliationOutdatedBadgeTemplate}"
+                                                        Visibility="{Binding Editor.IsReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <TextBlock Margin="0,3,0,0" Text="{Binding Editor.ArchivedCurrentDevelopers, StringFormat=Current developers: {0}}" TextWrapping="Wrap" />
                                         <TextBlock Margin="0,8,0,3" FontWeight="SemiBold" Text="Responsibility timeline" />
                                         <ItemsControl ItemsSource="{Binding Editor.ArchivedResponsibilityTimeline}">
@@ -2103,6 +2218,12 @@
                                                   ItemsSource="{Binding Editor.StatusOptions}"
                                                   SelectedValue="{Binding Editor.SelectedStatus}"
                                                   SelectedValuePath="Value" />
+                                        <ContentControl Margin="0,6,0,0"
+                                                        HorizontalAlignment="Left"
+                                                        Focusable="False"
+                                                        Content="{Binding Editor.ReconciliationOutdatedToolTip}"
+                                                        ContentTemplate="{StaticResource ReconciliationOutdatedBadgeTemplate}"
+                                                        Visibility="{Binding Editor.IsReconciliationOutdated, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Internal notes" />
                                         <TextBlock Margin="0,2,0,0"
                                                    Foreground="{DynamicResource Brush.Text.Secondary}"

@@ -20,6 +20,7 @@ public sealed class EntityOverviewService
     private readonly PriorityPlanningService _priorityPlanningService;
     private readonly IResponsibilityPeriodRepository? _responsibilityPeriods;
     private readonly ProjectDeveloperService? _developers;
+    private readonly IProgressHistoryRepository? _statusHistory;
 
     public EntityOverviewService(
         IEntityRepository entityRepository,
@@ -30,7 +31,8 @@ public sealed class EntityOverviewService
         WorkflowReadinessEvaluator readinessEvaluator,
         PriorityPlanningService priorityPlanningService,
         IResponsibilityPeriodRepository? responsibilityPeriods = null,
-        ProjectDeveloperService? developers = null)
+        ProjectDeveloperService? developers = null,
+        IProgressHistoryRepository? statusHistory = null)
     {
         ArgumentNullException.ThrowIfNull(entityRepository);
         ArgumentNullException.ThrowIfNull(entityAuditReader);
@@ -49,6 +51,7 @@ public sealed class EntityOverviewService
         _priorityPlanningService = priorityPlanningService;
         _responsibilityPeriods = responsibilityPeriods;
         _developers = developers;
+        _statusHistory = statusHistory;
     }
 
     public async Task<EntityOverviewResult> GetAsync(
@@ -62,11 +65,15 @@ public sealed class EntityOverviewService
             _entityAuditReader.GetAllAsync(trackerId, cancellationToken);
         Task<IReadOnlyList<EntityDependency>> dependenciesTask =
             _dependencyRepository.GetAllAsync(trackerId, cancellationToken);
+        Task<IReadOnlyList<EntityStatusHistoryEntry>> statusHistoryTask = _statusHistory is null
+            ? Task.FromResult<IReadOnlyList<EntityStatusHistoryEntry>>([])
+            : _statusHistory.GetStatusHistoryAsync(trackerId, cancellationToken);
 
         await Task.WhenAll(
             entityTask,
             auditTask,
-            dependenciesTask);
+            dependenciesTask,
+            statusHistoryTask);
 
         IReadOnlyList<TrackedEntity> allEntities = await entityTask;
         IReadOnlyDictionary<EntityId, IReadOnlyList<EntityOverviewDeveloper>> currentDevelopers =
@@ -84,6 +91,8 @@ public sealed class EntityOverviewService
                     $"Persisted audit timestamps are missing for entity '{entity.SourceName}'.");
             }
         }
+        IReadOnlyDictionary<EntityId, ReconciliationOutdated> outdatedReconciliations =
+            ReconciliationFreshness.EvaluateAll(allEntities, await statusHistoryTask);
         IReadOnlyList<TrackedEntity> entities = allEntities
             .Where(static entity => entity.LifecycleState == EntityLifecycleState.Active)
             .ToArray();
@@ -206,7 +215,8 @@ public sealed class EntityOverviewService
                     entity.FilterActive,
                     entity.SharedNotes,
                     entity.DueDate,
-                    effectiveDueDates[entity.Id]);
+                    effectiveDueDates[entity.Id],
+                    outdatedReconciliations.GetValueOrDefault(entity.Id));
             });
 
         IEnumerable<EntityOverviewItem> unrankedItems = rankingResult.UnrankedEntities
@@ -236,7 +246,8 @@ public sealed class EntityOverviewService
                     entity.FilterActive,
                     entity.SharedNotes,
                     entity.DueDate,
-                    effectiveDueDates[entity.Id]);
+                    effectiveDueDates[entity.Id],
+                    outdatedReconciliations.GetValueOrDefault(entity.Id));
             });
 
         IReadOnlyDictionary<EntityId, string[]> archivedDependencyNames =
@@ -266,7 +277,8 @@ public sealed class EntityOverviewService
                 currentDevelopers.GetValueOrDefault(entity.Id),
                 entity.FilterActive,
                 entity.SharedNotes,
-                entity.DueDate));
+                entity.DueDate,
+                reconciliationOutdated: outdatedReconciliations.GetValueOrDefault(entity.Id)));
 
         return new EntityOverviewResult(
             rankedItems

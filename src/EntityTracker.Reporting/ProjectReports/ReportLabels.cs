@@ -6,6 +6,9 @@ namespace EntityTracker.Reporting.ProjectReports;
 /// <summary>The words and colours a report uses, matching the app.</summary>
 public static class ReportLabels
 {
+    /// <summary>An entity that was reconciled and has changed since, as the app's "Recon. outdated".</summary>
+    public const string ReconciliationOutdated = "Reconciliation outdated";
+
     /// <summary>Every development status, in the order the app lists them.</summary>
     internal static IReadOnlyList<string> StatusOrder { get; } =
     [

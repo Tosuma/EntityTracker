@@ -81,6 +81,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private int _blockedCount;
     private int _developmentCompletedCount;
     private int _reconciledCount;
+    private int _reconciliationOutdatedCount;
     private EntityDetailsViewModel? _selectedEntityDetails;
     private EntityId? _historyReturnToArchivedEntityId;
 
@@ -576,6 +577,26 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
+
+    /// <summary>Active entities that were reconciled and have changed since: shown on the Reconciled card.</summary>
+    public int ReconciliationOutdatedCount
+    {
+        get => _reconciliationOutdatedCount;
+        private set
+        {
+            if (SetField(ref _reconciliationOutdatedCount, value))
+            {
+                OnPropertyChanged(nameof(HasReconciliationOutdated));
+                OnPropertyChanged(nameof(ReconciliationOutdatedSummary));
+            }
+        }
+    }
+
+    public bool HasReconciliationOutdated => ReconciliationOutdatedCount > 0;
+
+    /// <summary>"3 recon. outdated", under the Reconciled count.</summary>
+    public string ReconciliationOutdatedSummary =>
+        $"{ReconciliationOutdatedCount} {ReconciliationOutdatedText.Label.ToLowerInvariant()}";
 
     /// <summary>Not relevant in this Tracker: listed, but left out of every percentage.</summary>
     public int NotRelevantCount
@@ -1168,6 +1189,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             item.Status == DevelopmentStatus.Reconciled);
         NotRelevantCount = itemArray.Count(static item =>
             item.Status == DevelopmentStatus.NotRelevant);
+        ReconciliationOutdatedCount = itemArray.Count(static item => item.ReconciliationOutdated is not null);
         OnPropertyChanged(nameof(ImplementedPercentage));
         OnPropertyChanged(nameof(ReworkNeededPercentage));
         OnPropertyChanged(nameof(ReconciledPercentage));
@@ -1377,6 +1399,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         {
             await Editor.BeginStandaloneAsync(row.EntityId);
         }
+        Editor.SetReconciliationOutdated(row.ReconciliationOutdated);
+    }
+
+    private async Task BeginArchivedEditorAsync(EntityId entityId)
+    {
+        await Editor.BeginArchivedAsync(entityId);
+        Editor.SetReconciliationOutdated(ArchivedTable.SourceItems
+            .FirstOrDefault(row => row.EntityId == entityId)?.ReconciliationOutdated);
     }
 
     private void OpenEntityDetails(EntityOverviewRow row)
@@ -1439,7 +1469,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
         CloseEntityDetails();
-        await Editor.BeginArchivedAsync(archivedEntityId);
+        await BeginArchivedEditorAsync(archivedEntityId);
     }
 
     private async Task LoadResponsibilityDetailsAsync(EntityDetailsViewModel details)
@@ -1504,7 +1534,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         ManualCreation.Reset();
         SelectedTab = MainWindowTab.Archived;
-        await Editor.BeginArchivedAsync(entityId);
+        await BeginArchivedEditorAsync(entityId);
     }
 
     private void OnManualCreationPropertyChanged(
@@ -1626,7 +1656,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             item.SharedNotes,
             item.DueDate,
             item.EffectiveDueDate,
-            showInheritedDueDates);
+            showInheritedDueDates,
+            item.ReconciliationOutdated);
     }
 
     private static string FormatStatus(DevelopmentStatus status) => status switch

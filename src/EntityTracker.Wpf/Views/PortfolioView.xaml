@@ -123,6 +123,7 @@
                                     <TextBlock Margin="0,3,0,0" Text="{Binding Progress.ManuallyBlockedCount, StringFormat={}{0} blocked}" />
                                     <TextBlock Margin="0,3,0,0" Text="{Binding Progress.ReworkNeededCount, StringFormat={}{0} rework needed}" />
                                     <TextBlock Margin="0,3,0,0" Text="{Binding Progress.ReworkingCount, StringFormat={}{0} reworking}" />
+                                    <TextBlock Margin="0,3,0,0" Text="{Binding Progress.ReconciliationOutdatedCount, StringFormat={}{0} recon. outdated}" />
                                     <TextBlock Margin="0,3,0,0" Text="{Binding Progress.UnresolvedReferenceCount, StringFormat={}{0} unresolved references}" />
                                     <TextBlock Margin="0,7,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
                                                Text="{Binding Progress.LastActivityText}" />

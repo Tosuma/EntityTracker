@@ -38,7 +38,8 @@ public sealed record EntityOverviewRow(
     string SharedNotes = "",
     DateOnly? DueDateValue = null,
     DateOnly? EffectiveDueDateValue = null,
-    bool ShowInheritedDueDate = false)
+    bool ShowInheritedDueDate = false,
+    ReconciliationOutdated? ReconciliationOutdated = null)
 {
     public IReadOnlyList<EntityOverviewDeveloper> DeveloperItems => CurrentDevelopers ?? [];
 
@@ -66,6 +67,11 @@ public sealed record EntityOverviewRow(
         DependencyState == DependencyResolutionState.Unresolved;
 
     public string BlockersDisplay => MissingDependencies;
+
+    /// <summary>The entity was reconciled and has changed since: "Recon. outdated" shows under its status.</summary>
+    public bool IsReconciliationOutdated => ReconciliationOutdated is not null;
+
+    public string ReconciliationOutdatedToolTip => ReconciliationOutdatedText.ToolTip(ReconciliationOutdated);
 
     public WorkStatusDisplay WorkStatusDisplay => WorkStatusDisplayMapper.From(WorkflowState);
 

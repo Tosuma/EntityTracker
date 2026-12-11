@@ -72,7 +72,10 @@ public sealed class EntityTableViewModel : INotifyPropertyChanged
             row => row.DevelopmentStatus,
             FormatDevelopmentStatus,
             sortComparer: Comparer<DevelopmentStatus>.Create(
-                (left, right) => StatusOrder[left].CompareTo(StatusOrder[right])));
+                (left, right) => StatusOrder[left].CompareTo(StatusOrder[right])),
+            extra: new ExtraFilter(
+                ReconciliationOutdatedText.Label,
+                static row => row.IsReconciliationOutdated));
 
         if (!isArchived)
         {

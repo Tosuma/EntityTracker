@@ -124,6 +124,13 @@ public static class ColorScheme
             public static readonly Tint Strong = new(Base.DarkGreen, 0.84);
         }
 
+        /// <summary>
+        /// "Recon. outdated" under a status: the entity was reconciled and has changed since, so it needs
+        /// checking again. A soft wash of Amber, see-through so it suits the light and the dark page; the
+        /// badge's text follows the theme and its Warning icon is the caution amber.
+        /// </summary>
+        public static readonly Tint ReconciliationOutdated = new(Base.Amber, 0.22);
+
         public static class Notification
         {
             public const string Information = Base.NotificationBlue;

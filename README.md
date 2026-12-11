@@ -464,6 +464,16 @@ Ready for Not started or Rework needed, In progress for development or Reworking
 Waiting on dependencies for unstarted entities with unmet dependencies. A manually Blocked
 entity shows Blocked. The Blockers column shows unmet dependencies during active work.
 
+**Recon. outdated** keeps track of reconciliation through rework. Reconciled stays a status you set,
+and the status history remembers it: when a reconciled entity later moves to another status (Rework
+needed, say), an amber **Recon. outdated** badge appears under its status, in the Overview, Archived and
+the entity's details. Pointing at it gives the dates, for example "Reconciled 3 Dec 2026. Changed since on
+8 Dec 2026." Check the entity and set it to Reconciled again to clear the badge; Not relevant hides it too.
+The Status filter has a **Recon. outdated** option that lists every such entity, together with any
+statuses you check. The Reconciled card counts them under its number, the Project dashboard and Portfolio
+list them as "recon. outdated", the internal Project report shows the count when you point at the
+Reconciled card, and Overview exports have a **Reconciliation outdated** column.
+
 **Not relevant** marks an entity that is out of scope in this Tracker, though it may matter in a
 sibling Tracker. It stays in the Overview and the graph, drawn hollow with a dashed edge (and the Prohibited icon in the graph), blocks nothing that depends on it, and is left out of "% implemented" and the
 progress history. The Overview counts it on its own card, and the Tracker comparison shows it as a
