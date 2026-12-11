@@ -126,10 +126,10 @@ public static class ColorScheme
 
         /// <summary>
         /// "Recon. outdated" under a status: the entity was reconciled and has changed since, so it needs
-        /// checking again. Amber asks for that check; it is the full Amber, not the pale amber of Waiting on
-        /// dependencies, which sits in the next column.
+        /// checking again. A soft wash of Amber, see-through so it suits the light and the dark page; the
+        /// badge's text follows the theme and its Warning icon is the caution amber.
         /// </summary>
-        public static readonly StatusColor ReconciliationOutdated = new(Base.Amber, Base.DarkGreen);
+        public static readonly Tint ReconciliationOutdated = new(Base.Amber, 0.22);
 
         public static class Notification
         {

@@ -67,9 +67,10 @@ and the exported report. They use only the official brand colours:
 - Coral, the colour that asks for attention, is kept for Blocked.
 - Rework needed is a calm mint: the entity is done but needs changes, and blocks nothing.
 - Waiting on dependencies is a soft pale amber: visible, without competing with Blocked.
-- Recon. outdated (an entity reconciled and changed since) is the full Amber with Dark Green text
-  (`App.ReconciliationOutdated`): it asks for a check, and stays apart from the pale amber of Waiting on
-  dependencies in the next column.
+- Recon. outdated (an entity reconciled and changed since) is a soft, see-through wash of Amber
+  (`App.ReconciliationOutdated`, 22%) with the theme's text in regular weight and the amber Warning icon:
+  it asks for a check without weighing more than the status above it. The icon and the lighter, regular
+  text keep it apart from the solid pale amber of Waiting on dependencies.
 - Completed and Reconciled keep deep teal and the sidebar's Green 100.
 - Not relevant is hollow: no fill, a dashed Green 60 edge and Green 60 text, as it is out of scope and
   counts toward nothing (`StatusColor.Edge`; a badge draws the dashed edge over its border).
@@ -106,15 +107,14 @@ on the day being pointed at, with its tooltip.
 | Reconciled | Green 100 `#123836` | Checkmark Starburst |
 | Not relevant | none, dashed Green 60 `#718886` edge and text | Prohibited |
 | Waiting on dependencies | Pale amber `#F6D9A8` | (work status only) |
-| Recon. outdated | Amber `#D9922E`, Dark Green text | Warning (badge under the status, not in the graph) |
+| Recon. outdated | Amber `#D9922E` at 22%, theme text | Warning (badge under the status, not in the graph) |
 | Unresolved reference warning | Warning palette | Dependencies on names no entity has yet, in the Overview, entity details and the dependency graph |
 
 A status is never told by colour alone: badges carry their name, and the dependency graph draws the
 mark above inside each node large enough to read, and in its legend. Each mark is a filled Fluent System
 Icon (from `Themes/EntityTrackerIcons.xaml`) in the status's text colour; in the tree, a Not relevant box
 shows Prohibited in its empty band. The Warning icon is always amber (the caution colour), so a warning stays distinct from a
-coral error; on the amber Recon. outdated badge, whose fill is already that colour, it takes the badge's
-Dark Green text. The Project dashboard's aggregate progress boxes carry no warning icons: each
+coral error. The Project dashboard's aggregate progress boxes carry no warning icons: each
 status count shows its status colour as a 5 px bar along its left edge, with no outline. Active is not
 a status and stays plain. The Overview's summary cards look the same: no box at rest, a 5 px status bar
 (Total has none; Not relevant uses its Green 60 edge colour). Hovering shows a rounded box

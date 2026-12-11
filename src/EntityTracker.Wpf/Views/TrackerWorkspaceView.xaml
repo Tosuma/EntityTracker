@@ -57,12 +57,11 @@
                     <controls:Icon Margin="0,0,4,0"
                                    VerticalAlignment="Center"
                                    Size="12"
-                                   Foreground="{DynamicResource Brush.ReconciliationOutdated.Text}"
+                                   Foreground="{DynamicResource Brush.Caution}"
                                    IconKey="Icon.Warning" />
                     <TextBlock VerticalAlignment="Center"
                                FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource Brush.ReconciliationOutdated.Text}"
+                               Foreground="{DynamicResource Brush.Text.Primary}"
                                Text="{x:Static viewModels:ReconciliationOutdatedText.Label}" />
                 </StackPanel>
             </Border>

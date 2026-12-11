@@ -188,14 +188,11 @@ public sealed class PresentationConfigurationTests
     public void WarningIconsAreAmberAndTheProgressBoxesHaveNone()
     {
         // Every Warning icon uses the caution colour, set on the icon or on the button around it; the
-        // aggregate progress boxes show their counts without warning icons. The one exception is the
-        // "Recon. outdated" badge, whose amber fill is the caution colour: its icon takes the badge's text.
+        // aggregate progress boxes show their counts without warning icons.
         string views = Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf", "Views");
         XElement[] icons = Directory.EnumerateFiles(views, "*.xaml")
             .SelectMany(path => XDocument.Load(path).Descendants())
             .Where(element => element.Name.LocalName == "Icon" && (string?)element.Attribute("IconKey") == "Icon.Warning")
-            .Where(static element => (string?)element.Attribute("Foreground") !=
-                "{DynamicResource Brush.ReconciliationOutdated.Text}")
             .ToArray();
 
         Assert.NotEmpty(icons);
