@@ -6,7 +6,9 @@ namespace EntityTracker.Application.Projects;
 public sealed record TrackerProgressSummary(
     ProgressSnapshotState State,
     int UnresolvedReferenceCount,
-    DateTimeOffset? LastActivityUtc)
+    DateTimeOffset? LastActivityUtc,
+    // Active entities that were reconciled and have changed since.
+    int ReconciliationOutdatedCount = 0)
 {
     public int ActiveEntityCount => State.TotalActiveCount;
 
@@ -57,8 +59,9 @@ public sealed record TrackerProgressSummary(
     public static TrackerProgressSummary From(
         ProgressSnapshotState state,
         int unresolvedReferenceCount,
-        DateTimeOffset? lastActivityUtc) =>
-        new(state, unresolvedReferenceCount, lastActivityUtc);
+        DateTimeOffset? lastActivityUtc,
+        int reconciliationOutdatedCount = 0) =>
+        new(state, unresolvedReferenceCount, lastActivityUtc, reconciliationOutdatedCount);
 }
 
 public sealed record TrackerDashboardSummary(

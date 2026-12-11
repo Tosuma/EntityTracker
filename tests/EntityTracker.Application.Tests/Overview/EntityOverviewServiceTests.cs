@@ -289,10 +289,37 @@ public sealed class EntityOverviewServiceTests
             static item => item.SourceName));
     }
 
+    [Fact]
+    public async Task GetAsync_MarksEntitiesReconciledAndChangedSinceFromTheStatusHistory()
+    {
+        TrackedEntity rework = Entity(1, "Rework", DevelopmentStatus.ReworkNeeded);
+        TrackedEntity reconciled = Entity(2, "Reconciled", DevelopmentStatus.Reconciled);
+        TrackedEntity never = Entity(3, "Never", DevelopmentStatus.DevelopmentCompleted);
+        DateTimeOffset start = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        EntityStatusHistoryEntry[] history =
+        [
+            new(rework.Id, null, DevelopmentStatus.Reconciled, start, StatusHistoryEntryKind.Created),
+            new(reconciled.Id, null, DevelopmentStatus.Reconciled, start, StatusHistoryEntryKind.Created),
+            new(never.Id, null, DevelopmentStatus.DevelopmentCompleted, start, StatusHistoryEntryKind.Created),
+            new(rework.Id, DevelopmentStatus.Reconciled, DevelopmentStatus.ReworkNeeded, start.AddDays(2),
+                StatusHistoryEntryKind.Transition)
+        ];
+
+        EntityOverviewResult result = await CreateService(
+            [rework, reconciled, never], [], statusHistory: history).GetAsync();
+
+        Dictionary<string, ReconciliationOutdated?> outdated = result.Items.ToDictionary(
+            static item => item.SourceName, static item => item.ReconciliationOutdated);
+        Assert.Equal(new ReconciliationOutdated(start, start.AddDays(2)), outdated["Rework"]);
+        Assert.Null(outdated["Reconciled"]);
+        Assert.Null(outdated["Never"]);
+    }
+
     private static EntityOverviewService CreateService(
         IEnumerable<TrackedEntity> entities,
         IEnumerable<PersistedDependency> dependencies,
-        IEnumerable<PersistedUnresolvedDependency>? unresolvedDependencies = null)
+        IEnumerable<PersistedUnresolvedDependency>? unresolvedDependencies = null,
+        IReadOnlyList<EntityStatusHistoryEntry>? statusHistory = null)
     {
         return new EntityOverviewService(
             new StubEntityRepository(TestDependencies.WithPlaceholders(entities, unresolvedDependencies)),
@@ -302,7 +329,23 @@ public sealed class EntityOverviewServiceTests
             new DependencyRanker(),
             new EffectiveDependencyResolver(),
             new WorkflowReadinessEvaluator(),
-            new PriorityPlanningService());
+            new PriorityPlanningService(),
+            statusHistory: statusHistory is null ? null : new StubStatusHistory(statusHistory));
+    }
+
+    private sealed class StubStatusHistory(IReadOnlyList<EntityStatusHistoryEntry> history)
+        : IProgressHistoryRepository
+    {
+        public Task<IReadOnlyList<EntityStatusHistoryEntry>> GetStatusHistoryAsync(
+            TrackerId trackerId, CancellationToken cancellationToken = default) => Task.FromResult(history);
+
+        public Task<IReadOnlyList<EntityTracker.Application.History.ProgressSnapshot>> GetProgressSnapshotsAsync(
+            TrackerId trackerId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<EntityTracker.Application.History.ProgressSnapshot>>([]);
+
+        public Task<EntityTracker.Application.History.ProgressSnapshot?> GetLatestProgressSnapshotAsync(
+            TrackerId trackerId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EntityTracker.Application.History.ProgressSnapshot?>(null);
     }
 
     private static TrackedEntity Entity(

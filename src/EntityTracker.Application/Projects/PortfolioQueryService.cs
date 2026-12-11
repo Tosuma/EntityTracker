@@ -1,6 +1,7 @@
 using EntityTracker.Application.Dependencies;
 using EntityTracker.Application.History;
 using EntityTracker.Application.Persistence;
+using EntityTracker.Application.Workflow;
 using EntityTracker.Domain;
 
 namespace EntityTracker.Application.Projects;
@@ -102,19 +103,27 @@ public sealed class PortfolioQueryService(
             dependencyRepository.GetAllAsync(trackerId, cancellationToken);
         Task<ProgressSnapshot?> latestSnapshotTask =
             progressHistoryRepository.GetLatestProgressSnapshotAsync(trackerId, cancellationToken);
+        Task<IReadOnlyList<EntityStatusHistoryEntry>> statusHistoryTask =
+            progressHistoryRepository.GetStatusHistoryAsync(trackerId, cancellationToken);
         await Task.WhenAll(
             entityTask,
             dependenciesTask,
-            latestSnapshotTask);
+            latestSnapshotTask,
+            statusHistoryTask);
 
         EffectiveDependencyState effective = effectiveDependencyResolver.Resolve(
             await entityTask,
             await dependenciesTask);
         ProgressSnapshotState state = snapshotCalculator.Calculate(await entityTask, effective);
+        // Counted among active entities, as the progress counts are.
+        int reconciliationOutdatedCount = ReconciliationFreshness.EvaluateAll(
+            (await entityTask).Where(static entity => entity.LifecycleState == EntityLifecycleState.Active),
+            await statusHistoryTask).Count;
         return TrackerProgressSummary.From(
             state,
             effective.UnresolvedDependencies.Count,
-            (await latestSnapshotTask)?.RecordedAtUtc);
+            (await latestSnapshotTask)?.RecordedAtUtc,
+            reconciliationOutdatedCount);
     }
 
     private static TrackerProgressSummary Aggregate(IEnumerable<TrackerProgressSummary> summaries)
@@ -134,6 +143,7 @@ public sealed class PortfolioQueryService(
             items.Sum(static item => item.UnresolvedReferenceCount),
             items.Where(static item => item.LastActivityUtc is not null)
                 .Select(static item => item.LastActivityUtc)
-                .Max());
+                .Max(),
+            items.Sum(static item => item.ReconciliationOutdatedCount));
     }
 }

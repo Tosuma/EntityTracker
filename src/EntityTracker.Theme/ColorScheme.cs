@@ -124,6 +124,13 @@ public static class ColorScheme
             public static readonly Tint Strong = new(Base.DarkGreen, 0.84);
         }
 
+        /// <summary>
+        /// "Recon. outdated" under a status: the entity was reconciled and has changed since, so it needs
+        /// checking again. Amber asks for that check; it is the full Amber, not the pale amber of Waiting on
+        /// dependencies, which sits in the next column.
+        /// </summary>
+        public static readonly StatusColor ReconciliationOutdated = new(Base.Amber, Base.DarkGreen);
+
         public static class Notification
         {
             public const string Information = Base.NotificationBlue;

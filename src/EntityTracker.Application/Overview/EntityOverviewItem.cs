@@ -29,7 +29,8 @@ public sealed class EntityOverviewItem
         string filterActive = "",
         string sharedNotes = "",
         DateOnly? dueDate = null,
-        DateOnly? effectiveDueDate = null)
+        DateOnly? effectiveDueDate = null,
+        ReconciliationOutdated? reconciliationOutdated = null)
     {
         EntityId = entityId;
         Rank = rank;
@@ -54,6 +55,7 @@ public sealed class EntityOverviewItem
         WorkflowState = workflowState;
         Blockers = Array.AsReadOnly(blockers.ToArray());
         AuditTimestamps = auditTimestamps;
+        ReconciliationOutdated = reconciliationOutdated;
     }
 
     public EntityId EntityId { get; }
@@ -109,6 +111,12 @@ public sealed class EntityOverviewItem
     public IReadOnlyList<DependencyBlocker> Blockers { get; }
 
     public EntityAuditTimestamps AuditTimestamps { get; }
+
+    /// <summary>
+    /// Gets when the entity was last reconciled and when it changed after that, if its reconciliation is
+    /// outdated; otherwise null.
+    /// </summary>
+    public ReconciliationOutdated? ReconciliationOutdated { get; }
 
     public IReadOnlyList<string> MissingDependencyNames =>
         Blockers.Select(static blocker => blocker.SourceName).ToArray();

@@ -196,6 +196,14 @@ internal static class ScreenshotDataSeeder
                 .Select(static entity => entity.Id)],
             new BulkEntityUpdate(DevelopmentStatus.NotRelevant),
             cancellationToken);
+        // Reconciled, then found to need changes: the Overview shows "Recon. outdated" under its status.
+        // supplier_contract has a due date, so it is near the top of the Overview.
+        EntityId[] outdated = [.. coreEntities
+            .Where(static entity => entity.SourceName == "supplier_contract")
+            .Select(static entity => entity.Id)];
+        foreach (DevelopmentStatus status in new[] { DevelopmentStatus.Reconciled, DevelopmentStatus.ReworkNeeded })
+            await catalogProvider.GetRequiredService<BulkEntityUpdateService>().ApplyAsync(
+                defaultTracker.Id, outdated, new BulkEntityUpdate(status), cancellationToken);
         TrackedEntity missingEntity = copiedEntities.Single(static entity =>
             entity.SourceName == "employee_contact");
         bool archived = await catalogProvider.GetRequiredService<EntityLifecycleService>()

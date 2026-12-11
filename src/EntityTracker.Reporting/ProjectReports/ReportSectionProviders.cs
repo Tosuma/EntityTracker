@@ -12,7 +12,12 @@ public sealed class SummarySectionProvider : IReportSectionProvider
 {
     public ReportSection Build(ReportContext context) => new SummarySection("summary", "Summary",
         ReportVisibility.Everyone,
-        context.Scopes.ToDictionary(scope => scope.Key, scope => Cards(context.ReportFor(scope).ManagerSummary)),
+        context.Scopes.ToDictionary(scope => scope.Key, scope => Cards(
+            context.ReportFor(scope).ManagerSummary,
+            // Internal only: how many reconciled entities have changed since and need checking again.
+            context.Request.Audience == ReportAudience.Internal
+                ? context.EntitiesFor(scope).Count(static item => item.ReconciliationOutdated is not null)
+                : 0)),
         Notes);
 
     /// <summary>Gets what the summary covers, so it isn't read as the progress of the whole migration.</summary>
@@ -22,13 +27,15 @@ public sealed class SummarySectionProvider : IReportSectionProvider
             "meetings or other non-technical work.")
     ];
 
-    private static IReadOnlyList<SummaryCard> Cards(ProgressManagerSummary summary) =>
+    private static IReadOnlyList<SummaryCard> Cards(ProgressManagerSummary summary, int reconciliationOutdatedCount) =>
     [
         new("Active entities", summary.ActiveEntityCount),
         new("Implemented", summary.ImplementedEntityCount, Detail:
             $"{summary.DevelopmentCompletedEntityCount} Completed, {summary.ReconciledEntityCount} Reconciled, " +
             $"{summary.ReworkNeededEntityCount} Rework needed, {summary.ReworkingEntityCount} Reworking"),
-        new("Reconciled", summary.ReconciledEntityCount),
+        new("Reconciled", summary.ReconciledEntityCount, Detail: reconciliationOutdatedCount == 0
+            ? null
+            : $"{ReportLabels.ReconciliationOutdated}: {reconciliationOutdatedCount}"),
         new("Ready to start", summary.ReadyEntityCount),
         new("Waiting on dependencies", summary.WaitingOnDependenciesEntityCount,
             Attention: summary.WaitingOnDependenciesEntityCount > 0),

@@ -618,6 +618,65 @@ public sealed class EntityTableViewModelTests
     }
 
     [Fact]
+    public void StatusFilter_ReconOutdated_NarrowsWithTheStatusValues()
+    {
+        EntityTableViewModel table = EntityTableViewModel.CreateActive();
+        ReconciliationOutdated outdated = new(
+            new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero));
+        table.ReplaceSourceItems(
+        [
+            Row(1, "Rework", "", "", DevelopmentStatus.ReworkNeeded, EntityWorkflowState.ReworkNeeded)
+                with { ReconciliationOutdated = outdated },
+            Row(2, "Done", "", "", DevelopmentStatus.DevelopmentCompleted,
+                EntityWorkflowState.DevelopmentCompleted) with { ReconciliationOutdated = outdated },
+            Row(3, "Never", "", "", DevelopmentStatus.DevelopmentCompleted,
+                EntityWorkflowState.DevelopmentCompleted)
+        ]);
+
+        table.StatusFilter.OpenCommand.Execute(null);
+        OverviewFilterOption option = Assert.IsType<OverviewFilterOption>(table.StatusFilter.ExtraOption);
+        Assert.Equal("Recon. outdated", option.DisplayName);
+        option.IsSelected = true;
+        table.StatusFilter.ApplyCommand.Execute(null);
+
+        Assert.True(table.StatusFilter.IsApplied);
+        Assert.Equal(["Rework", "Done"], table.Items.Select(row => row.SourceName));
+        Assert.False(table.IncludesStatus(DevelopmentStatus.DevelopmentCompleted));
+
+        table.StatusFilter.OpenCommand.Execute(null);
+        Assert.True(table.StatusFilter.ExtraOption!.IsSelected);
+        table.StatusFilter.Options.Single(item => item.DisplayName == "Completed").IsSelected = true;
+        table.StatusFilter.ApplyCommand.Execute(null);
+        Assert.Equal(["Done"], table.Items.Select(row => row.SourceName));
+
+        EntityTableViewModel other = EntityTableViewModel.CreateActive();
+        other.ReplaceSourceItems(table.SourceItems);
+        other.RestoreView(table.CaptureView());
+        Assert.Equal(["Done"], other.Items.Select(row => row.SourceName));
+
+        table.ClearAllFiltersCommand.Execute(null);
+        Assert.False(table.StatusFilter.IsApplied);
+        Assert.Equal(3, table.Items.Count);
+    }
+
+    [Fact]
+    public void StatusFilter_OffersReconOutdatedOnlyWhenARowIsOutdated()
+    {
+        EntityTableViewModel table = EntityTableViewModel.CreateActive();
+        table.ReplaceSourceItems(
+        [
+            Row(1, "Never", "", "", DevelopmentStatus.DevelopmentCompleted,
+                EntityWorkflowState.DevelopmentCompleted)
+        ]);
+
+        table.StatusFilter.OpenCommand.Execute(null);
+
+        Assert.Null(table.StatusFilter.ExtraOption);
+        Assert.False(table.StatusFilter.HasExtraOption);
+    }
+
+    [Fact]
     public async Task RefreshRetainsActiveStateAndArchivedStateIsIndependent()
     {
         EntityTableViewModel active = EntityTableViewModel.CreateActive();

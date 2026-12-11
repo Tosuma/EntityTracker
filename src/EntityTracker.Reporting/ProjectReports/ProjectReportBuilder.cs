@@ -32,6 +32,11 @@ public sealed record ReportContext(
         return Trackers.Count == 1 ? ReportScope.AllKey : ScopeKey(tracker.Id);
     }
 
+    /// <summary>Gets the active entities of a scope: every selected Tracker's, or one Tracker's.</summary>
+    public IEnumerable<EntityOverviewItem> EntitiesFor(ReportScope scope) => scope.Key == ReportScope.AllKey
+        ? Trackers.SelectMany(tracker => Entities[tracker.Id])
+        : Entities[Trackers.Single(tracker => ScopeKey(tracker.Id) == scope.Key).Id];
+
     /// <summary>Gets the progress report for a scope.</summary>
     public ProgressDashboardReport ReportFor(ReportScope scope) => scope.Key == ReportScope.AllKey
         ? Combined

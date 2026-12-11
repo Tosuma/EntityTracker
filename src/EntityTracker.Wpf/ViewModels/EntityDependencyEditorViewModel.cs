@@ -11,6 +11,7 @@ using EntityTracker.Application.Planning;
 using EntityTracker.Application.Persistence;
 using EntityTracker.Application.Projects;
 using System.Globalization;
+using EntityTracker.Application.Workflow;
 using EntityTracker.Domain;
 using EntityTracker.Wpf.Commands;
 using EntityTracker.Wpf.Services;
@@ -73,6 +74,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
     private EntityDependencyEditPlan? _currentEditPlan;
     private ArchivedEntityDetails? _archivedDetails;
     private DevelopmentStatus _selectedStatus;
+    private ReconciliationOutdated? _reconciliationOutdated;
     private string _editedNotes = string.Empty;
     private string _editedFilterActive = string.Empty;
     private string _editedSharedNotes = string.Empty;
@@ -537,8 +539,26 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
             if (CanEditProgress && SetField(ref _selectedStatus, value))
             {
                 OnPropertyChanged(nameof(SelectedStatusDisplay));
+                OnPropertyChanged(nameof(IsReconciliationOutdated));
             }
         }
+    }
+
+    /// <summary>
+    /// "Recon. outdated" beside the status: the entity was reconciled and has changed since. It goes as soon
+    /// as Reconciled or Not relevant is picked.
+    /// </summary>
+    public bool IsReconciliationOutdated =>
+        _reconciliationOutdated is not null && ReconciliationFreshness.CanBeOutdated(SelectedStatus);
+
+    public string ReconciliationOutdatedToolTip => ReconciliationOutdatedText.ToolTip(_reconciliationOutdated);
+
+    /// <summary>Shows whether the open entity's saved reconciliation is outdated.</summary>
+    public void SetReconciliationOutdated(ReconciliationOutdated? outdated)
+    {
+        _reconciliationOutdated = outdated;
+        OnPropertyChanged(nameof(IsReconciliationOutdated));
+        OnPropertyChanged(nameof(ReconciliationOutdatedToolTip));
     }
 
     public string SelectedStatusDisplay => StatusOptions
@@ -955,6 +975,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
             }
             _selectedStatus = details.Entity.Status;
             OnPropertyChanged(nameof(SelectedStatus));
+            OnPropertyChanged(nameof(IsReconciliationOutdated));
             OnPropertyChanged(nameof(SelectedStatusDisplay));
             _editedNotes = details.Entity.Notes;
             OnPropertyChanged(nameof(EditedNotes));
@@ -1432,6 +1453,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
             NotifyNameState();
             _selectedStatus = plan.Entity.Status;
             OnPropertyChanged(nameof(SelectedStatus));
+            OnPropertyChanged(nameof(IsReconciliationOutdated));
             OnPropertyChanged(nameof(SelectedStatusDisplay));
             _editedNotes = plan.Entity.Notes;
             OnPropertyChanged(nameof(EditedNotes));
@@ -1522,6 +1544,7 @@ public sealed class EntityDependencyEditorViewModel : INotifyPropertyChanged
         _selectedStatus = DevelopmentStatus.NotStarted;
         OnPropertyChanged(nameof(SelectedStatus));
         OnPropertyChanged(nameof(SelectedStatusDisplay));
+        SetReconciliationOutdated(null);
         _editedNotes = string.Empty;
         OnPropertyChanged(nameof(EditedNotes));
         _editedFilterActive = string.Empty;

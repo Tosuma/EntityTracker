@@ -1,6 +1,7 @@
 using EntityTracker.Application.Dependencies;
 using EntityTracker.Application.Persistence;
 using EntityTracker.Application.Tracking;
+using EntityTracker.Application.Workflow;
 using EntityTracker.Domain;
 using EntityTracker.Screenshots;
 
@@ -62,5 +63,12 @@ public sealed class ScreenshotDataSeederTests
         Assert.True(snapshots.Count > 10);
         // Progress leaves the three Not relevant entities out (#73).
         Assert.Equal(122, snapshots[^1].State.TotalActiveCount);
+
+        // supplier_contract was reconciled and then needed rework: its reconciliation is outdated.
+        IReadOnlyDictionary<EntityId, ReconciliationOutdated> outdated = ReconciliationFreshness.EvaluateAll(
+            entities,
+            await provider.GetRequiredService<IProgressHistoryRepository>().GetStatusHistoryAsync(tracker.Id));
+        Assert.Contains(entities.Single(static entity => entity.SourceName == "supplier_contract").Id,
+            outdated.Keys);
     }
 }
