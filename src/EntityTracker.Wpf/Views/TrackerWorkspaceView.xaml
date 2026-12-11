@@ -191,6 +191,39 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- Cells of the Overview and Archived tables: the same space above and below the content in
+             every row, whether a cell holds one line or several (a status with "Recon. outdated" under it).
+             The Fluent cell template ignores Padding, so this one passes it on; it is otherwise the same. -->
+        <Style x:Key="EntityTableCellStyle"
+               TargetType="DataGridCell"
+               BasedOn="{StaticResource EntityTrackerDataGridCellStyle}">
+            <Setter Property="Padding" Value="0,5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border x:Name="Bd"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True" />
+                                    <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1.5" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="DataGrid" BasedOn="{StaticResource EntityTrackerDataGridStyle}">
             <EventSetter Event="PreviewMouseMove" Handler="OnDataGridPreviewMouseMove" />
             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnDataGridPreviewMouseLeftButtonDown" />
@@ -718,10 +751,11 @@
 
 
                     <Grid Grid.Row="5">
-                        <!-- Rows size to their content, so a row with "Recon. outdated" under its status is taller. -->
+                        <!-- Rows size to their content with the same padding (EntityTableCellStyle), so a row
+                             with "Recon. outdated" under its status is taller by that badge only. -->
                         <DataGrid x:Name="OverviewDataGrid"
                                   RowHeight="NaN"
-                                  MinRowHeight="{DynamicResource Height.Row}"
+                                  CellStyle="{StaticResource EntityTableCellStyle}"
                                   AutomationProperties.Name="Active entities"
                                   ItemsSource="{Binding OverviewItems}"
                                   MouseDoubleClick="OnEntityDataGridMouseDoubleClick"
@@ -903,8 +937,11 @@
                                 <DataGridTemplateColumn Width="30">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
+                                            <!-- The negative margin lets the button reach into the cell padding, so it
+                                                 doesn't make its row taller than the badges do. -->
                                             <Button Width="30"
                                                     Height="28"
+                                                    Margin="0,-5"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
@@ -1259,10 +1296,11 @@
                     </StackPanel>
 
                     <Grid Grid.Row="3">
-                        <!-- Rows size to their content, so a row with "Recon. outdated" under its status is taller. -->
+                        <!-- Rows size to their content with the same padding (EntityTableCellStyle), so a row
+                             with "Recon. outdated" under its status is taller by that badge only. -->
                         <DataGrid x:Name="ArchivedDataGrid"
                                   RowHeight="NaN"
-                                  MinRowHeight="{DynamicResource Height.Row}"
+                                  CellStyle="{StaticResource EntityTableCellStyle}"
                                   AutomationProperties.Name="Archived entities"
                                   ItemsSource="{Binding ArchivedItems}"
                                   MouseDoubleClick="OnEntityDataGridMouseDoubleClick"
@@ -1362,8 +1400,11 @@
                                 <DataGridTemplateColumn Width="76" Header="Actions">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
+                                            <!-- The negative margin lets the button reach into the cell padding, so it
+                                                 doesn't make its row taller than the badges do. -->
                                             <Button Width="30"
                                                     Height="28"
+                                                    Margin="0,-5"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
