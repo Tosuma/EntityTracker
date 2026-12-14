@@ -76,6 +76,9 @@ and the exported report. They use only the official brand colours:
   counts toward nothing (`StatusColor.Edge`; a badge draws the dashed edge over its border).
   **Hide Not relevant entities** (Settings → Tracker) leaves them out of the Overview tables and the
   graph until the Not relevant card or the Status filter asks for them; counts and progress don't change.
+  The Project report's entity table leaves them out unless **Include Not relevant entities** is ticked on
+  the Report page. Where a sentence or a checkbox names the status, it is drawn as a chip
+  (`StatusChipStyle`).
 
 Every badge's text reads on its fill (4.5:1 or more). Status badges, legend dots and swatches have no
 outline in either theme: in the dark theme the dark fills (Green 80, deep teal, Green 100) sit quietly on

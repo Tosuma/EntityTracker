@@ -1288,6 +1288,36 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
     }
 
     [Fact]
+    public async Task ProjectReport_LeavesNotRelevantEntitiesOutUntilTheyAreIncluded()
+    {
+        await using ShellHarness harness = await ShellHarness.CreateAsync();
+        await harness.AddEntityAsync(harness.DefaultTracker.Id, "customer_account");
+        await harness.AddEntityAsync(harness.DefaultTracker.Id, "legacy_fax", status: DevelopmentStatus.NotRelevant);
+        using ShellViewModel shell = harness.CreateShell(new EntityTrackerSettings(
+            lastProjectId: harness.DefaultProject.Id, lastTrackerId: harness.DefaultTracker.Id),
+            new RecordingDiscardConfirmation(true));
+        await shell.InitializeAsync();
+        Assert.True(await shell.NavigateAsync(ShellDestination.ProjectReport));
+        ProjectReportViewModel report = shell.ProjectReport!;
+
+        // Off for the client and for the team.
+        Assert.False(report.IncludeNotRelevant);
+        Assert.Equal(["customer_account"], await EntitiesAsync());
+        report.Audience = EntityTracker.Reporting.ProjectReports.ReportAudience.Internal;
+        Assert.False(report.IncludeNotRelevant);
+        Assert.Equal(["customer_account"], await EntitiesAsync());
+
+        report.IncludeNotRelevant = true;
+        Assert.Equal(["customer_account", "legacy_fax"], await EntitiesAsync());
+        report.Audience = EntityTracker.Reporting.ProjectReports.ReportAudience.Client;
+        Assert.True(report.IncludeNotRelevant);
+
+        async Task<IEnumerable<string>> EntitiesAsync() => (await report.BuildAsync()).Sections
+            .OfType<EntityTracker.Reporting.ProjectReports.TableSection>().Single()
+            .Rows.Select(row => row["entity"]).Order(StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task ProjectReport_ChartLinesStartFromTheReportsAudienceAndCancelExportsNothing()
     {
         await using ShellHarness harness = await ShellHarness.CreateAsync();

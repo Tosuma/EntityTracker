@@ -80,7 +80,7 @@ public sealed class PresentationConfigurationTests
             (string?)settingsChip.Parent.Parent!.Attribute("AutomationProperties.Name"));
 
         XElement[] helpChips = LoadWpfXaml("Views", "HelpView.xaml").Descendants().Where(IsStatusChip).ToArray();
-        Assert.Equal(["Not relevant", "In progress", "Reworking"],
+        Assert.Equal(["Not relevant", "In progress", "Reworking", "Not relevant"],
             helpChips.Select(chip => (string?)chip.Attribute("Content")));
         Assert.All(helpChips, chip => Assert.Equal("InlineUIContainer", chip.Parent!.Name.LocalName));
         Assert.All(helpChips, chip => Assert.Equal("{StaticResource HelpInlineParagraphStyle}",
@@ -97,11 +97,11 @@ public sealed class PresentationConfigurationTests
             .Select(element => (string?)element.Attribute("Value") ?? string.Empty).ToArray();
         Assert.Equal(Enum.GetNames<DevelopmentStatus>().Where(name => name != nameof(DevelopmentStatus.NotStarted))
             .Select(name => $"{{x:Static domain:DevelopmentStatus.{name}}}").Order(), statuses.Order());
-
-        static bool IsStatusChip(XElement element) =>
-            element.Name.LocalName == "ContentControl" &&
-            (string?)element.Attribute("Style") == "{StaticResource StatusChipStyle}";
     }
+
+    private static bool IsStatusChip(XElement element) =>
+        element.Name.LocalName == "ContentControl" &&
+        (string?)element.Attribute("Style") == "{StaticResource StatusChipStyle}";
 
     [Fact]
     public void PageToolbarsWrapUnderTheirHeadingAndSearchIsInline()
@@ -2696,6 +2696,23 @@ public sealed class PresentationConfigurationTests
         Assert.DoesNotContain(reportLines.Ancestors(), static element => element.Name.LocalName == "ModalDialog");
         Assert.Contains(report.Descendants(), static element =>
             (string?)element.Attribute("Text") == "{Binding ReportLinesMessage}");
+    }
+
+    [Fact]
+    public void TheReportPageOffersToIncludeNotRelevantEntitiesNamedByTheirChip()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement option = LoadWpfXaml("Views", "ProjectReportView.xaml").Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "ReportIncludeNotRelevant");
+
+        Assert.Equal("CheckBox", option.Name.LocalName);
+        Assert.Equal("{Binding IncludeNotRelevant, Mode=TwoWay}", (string?)option.Attribute("IsChecked"));
+        // The label's chip is an embedded element, which an automatic name would leave out.
+        Assert.Equal("Include Not relevant entities in the report", (string?)option.Attribute("AutomationProperties.Name"));
+        XElement chip = Assert.Single(option.Descendants(), IsStatusChip);
+        Assert.Equal("{x:Static domain:DevelopmentStatus.NotRelevant}", (string?)chip.Attribute("Tag"));
+        Assert.Equal("Not relevant", (string?)chip.Attribute("Content"));
+        Assert.Equal("InlineUIContainer", chip.Parent!.Name.LocalName);
     }
 
     [Fact]

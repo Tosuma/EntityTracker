@@ -21,13 +21,16 @@ public enum ReportVisibility
 /// <summary>
 /// What to put in a Project report. <paramref name="Lines"/> chooses the "Progress over time" lines;
 /// without it the audience's own are used: two for a client, all five for the team.
+/// <paramref name="IncludeNotRelevant"/> lists the Not relevant entities in the entity table; the summary
+/// and the charts never count them.
 /// </summary>
 public sealed record ProjectReportRequest(
     ProjectId ProjectId,
     IReadOnlyList<TrackerId> TrackerIds,
     ReportAudience Audience,
     ProgressDateRange Range,
-    ProgressOverTimeLines? Lines = null)
+    ProgressOverTimeLines? Lines = null,
+    bool IncludeNotRelevant = false)
 {
     /// <summary>The "Progress over time" lines the report shows.</summary>
     public ProgressOverTimeLines ProgressLines => Lines ?? ProgressOverTimeLineNames.DefaultFor(Audience);

@@ -9,6 +9,9 @@ public static class ReportLabels
     /// <summary>An entity that was reconciled and has changed since, as the app's "Recon. outdated".</summary>
     public const string ReconciliationOutdated = "Reconciliation outdated";
 
+    /// <summary>The development and work status of an entity that is out of scope in its Tracker.</summary>
+    internal const string NotRelevant = "Not relevant";
+
     /// <summary>Every development status, in the order the app lists them.</summary>
     internal static IReadOnlyList<string> StatusOrder { get; } =
     [
@@ -58,7 +61,7 @@ public static class ReportLabels
         DevelopmentStatus.Reconciled => "Reconciled",
         DevelopmentStatus.Blocked => "Blocked",
         DevelopmentStatus.Reworking => "Reworking",
-        DevelopmentStatus.NotRelevant => "Not relevant",
+        DevelopmentStatus.NotRelevant => NotRelevant,
         _ => status.ToString()
     };
 
@@ -72,7 +75,7 @@ public static class ReportLabels
         EntityWorkflowState.DevelopmentCompleted => "Completed",
         EntityWorkflowState.Reconciled => "Reconciled",
         EntityWorkflowState.Archived => "Archived",
-        EntityWorkflowState.NotRelevant => "Not relevant",
+        EntityWorkflowState.NotRelevant => NotRelevant,
         _ => state.ToString()
     };
 }
