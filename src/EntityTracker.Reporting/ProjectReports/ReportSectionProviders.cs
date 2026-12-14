@@ -170,7 +170,8 @@ public sealed class ProgressChartSectionProvider(ProgressChartKind kind) : IRepo
 }
 
 /// <summary>
-/// Every active entity of the selected Trackers, one row each. Columns marked internal-only, such
+/// Every active entity of the selected Trackers, one row each, without the Not relevant ones unless the
+/// report includes them: then neither their rows, their names nor the filter choice reach the report. Columns marked internal-only, such
 /// as internal notes and developer names, never reach a client report.
 /// </summary>
 public sealed class EntityTableSectionProvider : IReportSectionProvider
@@ -193,12 +194,35 @@ public sealed class EntityTableSectionProvider : IReportSectionProvider
     ];
 
     public ReportSection Build(ReportContext context) => new TableSection("entities", "Entities",
-        ReportVisibility.Everyone, Columns,
+        ReportVisibility.Everyone,
+        context.Request.IncludeNotRelevant ? Columns : RelevantColumns,
         context.Trackers
-            .SelectMany(tracker => context.Entities[tracker.Id].Select(item => Row(tracker, item)))
+            .SelectMany(tracker => Rows(tracker, context.Entities[tracker.Id], context.Request.IncludeNotRelevant))
             .ToArray());
 
-    private static IReadOnlyDictionary<string, string> Row(Tracker tracker, EntityOverviewItem item) =>
+    /// <summary>The columns without the Not relevant filter choices, which would always find nothing.</summary>
+    private static IReadOnlyList<ReportColumn> RelevantColumns { get; } = Columns
+        .Select(static column => column.Options is null
+            ? column
+            : column with { Options = column.Options.Where(static option => option != ReportLabels.NotRelevant).ToArray() })
+        .ToArray();
+
+    private static IEnumerable<IReadOnlyDictionary<string, string>> Rows(
+        Tracker tracker, IReadOnlyList<EntityOverviewItem> items, bool includeNotRelevant)
+    {
+        // Per Tracker: an entity that is Not relevant here may be in scope in another Tracker.
+        HashSet<string> leftOut = includeNotRelevant
+            ? []
+            : items.Where(static item => item.Status == DevelopmentStatus.NotRelevant)
+                .Select(static item => item.SourceName)
+                .ToHashSet(StringComparer.Ordinal);
+        return items
+            .Where(item => includeNotRelevant || item.Status != DevelopmentStatus.NotRelevant)
+            .Select(item => Row(tracker, item, leftOut));
+    }
+
+    private static IReadOnlyDictionary<string, string> Row(
+        Tracker tracker, EntityOverviewItem item, HashSet<string> leftOut) =>
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["tracker"] = tracker.Name,
@@ -208,7 +232,7 @@ public sealed class EntityTableSectionProvider : IReportSectionProvider
             ["work"] = ReportLabels.WorkStatus(item.WorkflowState),
             ["priority"] = item.EffectivePriority?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
             ["filterActive"] = item.FilterActive,
-            ["dependencies"] = string.Join(", ", item.DependencyNames),
+            ["dependencies"] = string.Join(", ", item.DependencyNames.Where(name => !leftOut.Contains(name))),
             ["waitingOn"] = string.Join(", ", item.Blockers.Select(static blocker => blocker.SourceName)),
             ["sharedNotes"] = item.SharedNotes,
             ["internalNotes"] = item.Notes,

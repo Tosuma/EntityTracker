@@ -482,7 +482,9 @@ status, not as missing, and doesn't flag the difference.
 Turn on **Hide Not relevant entities** in **Settings → Tracker** to leave Not relevant entities out of
 the Overview tables and the dependency graph. They still count on the Not relevant card and in progress as
 before; select that card, or choose Not relevant in the Status filter, to show them. Searching the graph
-for one still selects and shows it, and **Shown entities** exports leave hidden ones out.
+for one still selects and shows it, and **Shown entities** exports leave hidden ones out. A Project report
+has its own choice and leaves them out unless you ask for them (see
+[Share a Project report](#share-a-project-report)).
 
 ![EntityTracker Responsible dev filter with separate Project Developers and a Blank option](images/light/overview-filter-flyout.png)
 
@@ -617,6 +619,11 @@ app, so "cust pref" and "legalentity" work there too. The status filters always 
 with its count, so the reader can pick "Reworking" even when nothing is being reworked. Point at a
 chart, or focus it and use the arrow keys, to read its values. **Preview in browser** opens the same
 page without saving it.
+
+Entities set to **Not relevant** are left out of the report, for the client and for the team: the table
+lists neither them nor their names among other entities' dependencies, and its status filters don't offer
+Not relevant. Tick **Include Not relevant entities** under **Entities table** on the report page to list
+them. The summary and the charts never count them, so those stay the same either way.
 
 The report is written for a client, so its figures explain themselves in words under each one, on
 screen and on paper:

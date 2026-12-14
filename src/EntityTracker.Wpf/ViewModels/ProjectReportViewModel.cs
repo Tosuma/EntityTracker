@@ -59,6 +59,7 @@ public sealed class ProjectReportViewModel : INotifyPropertyChanged
     private ProgressRangePreset _range = ProgressRangePreset.AllHistory;
     private DateTime? _customFrom;
     private DateTime? _customTo;
+    private bool _includeNotRelevant;
     private bool _isBusy;
 
     public ProjectReportViewModel(ProjectId projectId, string projectName, IEnumerable<Tracker> trackers,
@@ -139,6 +140,15 @@ public sealed class ProjectReportViewModel : INotifyPropertyChanged
     public bool HasReportLinesError => SelectedReportLines == ProgressOverTimeLines.None;
 
     public string ReportLinesMessage => HasReportLinesError ? "Choose at least one line." : "";
+
+    /// <summary>
+    /// Whether the report's entity table lists the Not relevant entities; off for every report until ticked.
+    /// </summary>
+    public bool IncludeNotRelevant
+    {
+        get => _includeNotRelevant;
+        set => SetField(ref _includeNotRelevant, value);
+    }
 
     public string AudienceDescription => AudienceOptions.Single(option => option.Audience == Audience).Description;
 
@@ -238,7 +248,8 @@ public sealed class ProjectReportViewModel : INotifyPropertyChanged
         Trackers.Where(static choice => choice.IsSelected).Select(static choice => choice.Tracker.Id).ToArray(),
         Audience,
         CreateRange(),
-        SelectedReportLines);
+        SelectedReportLines,
+        IncludeNotRelevant);
 
     private async Task ExportAsync() => await RunAsync(async report =>
     {

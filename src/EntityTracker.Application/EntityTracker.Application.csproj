@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="EntityTracker.Reporting.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EntityTracker.Domain\EntityTracker.Domain.csproj" />
   </ItemGroup>
 

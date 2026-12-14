@@ -166,6 +166,10 @@
                            Text="Open the Project’s Report tab and select the Trackers to include. The report explains the progress figures and lists the entities for those Trackers. Export it as one offline web page." />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="Choose the client version to omit internal notes and developer names. Use the team version for internal sharing." />
+                <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
+                    Text="The report leaves out entities set to&#32;" /><InlineUIContainer BaselineAlignment="Center"><ContentControl
+                    Style="{StaticResource StatusChipStyle}" Tag="{x:Static domain:DevelopmentStatus.NotRelevant}" Content="Not relevant" /></InlineUIContainer><Run
+                    Text=". To list them, check Include Not relevant entities on the Report tab." /></TextBlock>
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Export a spreadsheet or chart" />
                 <TextBlock Style="{StaticResource HelpInlineParagraphStyle}"><Run
