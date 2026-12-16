@@ -12,12 +12,10 @@ public partial class OutboundDeletionApprovalDialog : UserControl
 
     private InAppDialogs? Dialogs => DataContext as InAppDialogs;
 
+    private void OnOpened(object? sender, EventArgs e) =>
+        Dialog.InitialFocus = Dialogs?.DeletionApproval is { RequiresTypedCount: true } ? TypedCountTextBox : CancelButton;
+
     private void OnApprove(object sender, RoutedEventArgs e) => Dialogs?.AnswerDeletionApproval(true);
 
     private void OnCancel(object? sender, EventArgs e) => Dialogs?.AnswerDeletionApproval(false);
-}
-
-public sealed class OutboundDeletionApprovalDialogViewModel(IReadOnlyList<string> deletedObjects)
-{
-    public IReadOnlyList<string> DeletedObjects { get; } = deletedObjects;
 }

@@ -93,12 +93,12 @@ public sealed class InAppDialogs : INotifyPropertyChanged
 
     /// <summary>Asks whether these deletions may be synced; false when the user cancelled.</summary>
     public Task<bool> ApproveDeletionAsync(
-        IReadOnlyList<string> deletedObjects, CancellationToken cancellationToken = default) =>
+        OutboundDeletions deletions, CancellationToken cancellationToken = default) =>
         AskAsync<bool>(
             answer =>
             {
                 _deletionAnswer = answer;
-                DeletionApproval = new OutboundDeletionApprovalDialogViewModel(deletedObjects);
+                DeletionApproval = new OutboundDeletionApprovalDialogViewModel(deletions);
             },
             () =>
             {

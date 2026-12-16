@@ -163,7 +163,9 @@ manage credentials, and the only Git settings it changes are that commit name an
 Projects after startup and every five minutes. In **Settings**, choose 1, 5, 15, 30, or 60 minutes,
 or turn it off while keeping **Sync now** available. A Project with an unfinished edit waits until
 the edit is saved or closed; other Projects continue. Conflict and deletion review still require
-manual action. Routine automatic checks are quiet; a notification stays visible when action is
+manual action. The deletion review shows how many of the Project's Trackers, entities, dependencies and
+developers would go, and asks you to type the number of entities when a deletion is large: more than 20
+entities, or at least 5 that are more than 10% of the Project. Routine automatic checks are quiet; a notification stays visible when action is
 needed. When a sync brings in changes, the page you are on updates by itself, keeping an open details
 pane and the selected rows; other pages show the changes when you open them.
 

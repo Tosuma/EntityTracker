@@ -529,9 +529,18 @@ public sealed class ExistingCheckoutRemoteSyncTests
         Assert.Equal(
         [
             "Developer “Grace”",
-            "Entity “Customers” in Tracker “Delivery”, with its 1 status change",
-            "Dependency in Tracker “Delivery”: “Orders” depends on “Customers”"
+            "Entity Customers in Tracker “Delivery”, with its 1 status change",
+            "Dependency in Tracker “Delivery”: Orders depends on Customers"
         ], Assert.Single(approval.Calls));
+        OutboundDeletions deletions = Assert.Single(approval.Deletions);
+        Assert.Equal(1, deletions.Entities.Deleted);
+        Assert.Equal(read.Snapshot.Trackers.Sum(t => t.Entities.Count), deletions.Entities.Total);
+        Assert.Equal(1, deletions.Dependencies.Deleted);
+        Assert.Equal(1, deletions.Developers.Deleted);
+        Assert.Equal(new DeletionCount(0, 2), deletions.Trackers);
+        Assert.Equal(["Customers", "Orders", "Customers"], deletions.Items.SelectMany(item => item.Parts)
+            .Where(part => part.IsEntityName).Select(part => part.Text));
+        Assert.False(deletions.IsLarge);
     }
 
     [Fact]
@@ -1475,17 +1484,19 @@ public sealed class ExistingCheckoutRemoteSyncTests
 
     private sealed class ApproveDeletions : IOutboundDeletionApproval
     {
-        public Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects, CancellationToken cancellationToken = default) =>
+        public Task<bool> ApproveAsync(OutboundDeletions deletions, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
     }
 
     private sealed class RecordingApproval : IOutboundDeletionApproval
     {
         public List<IReadOnlyList<string>> Calls { get; } = [];
-        public Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects,
+        public List<OutboundDeletions> Deletions { get; } = [];
+        public Task<bool> ApproveAsync(OutboundDeletions deletions,
             CancellationToken cancellationToken = default)
         {
-            Calls.Add(deletedObjects.ToArray());
+            Calls.Add(deletions.Items.Select(item => item.PlainText).ToArray());
+            Deletions.Add(deletions);
             return Task.FromResult(true);
         }
     }
@@ -1532,10 +1543,10 @@ public sealed class ExistingCheckoutRemoteSyncTests
 
     private sealed class MutatingApproval(Func<Task> mutate) : IOutboundDeletionApproval
     {
-        public async Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects,
+        public async Task<bool> ApproveAsync(OutboundDeletions deletions,
             CancellationToken cancellationToken = default)
         {
-            Assert.Contains(deletedObjects, name => name.StartsWith("Project ", StringComparison.Ordinal));
+            Assert.Contains(deletions.Items, item => item.PlainText.StartsWith("Project ", StringComparison.Ordinal));
             await mutate();
             return true;
         }

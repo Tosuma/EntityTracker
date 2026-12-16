@@ -22,9 +22,9 @@ public sealed class ProjectRepositoryFolderPicker : IProjectRepositoryFolderPick
 public sealed class WpfOutboundDeletionApproval(InAppDialogs dialogs) : IOutboundDeletionApproval
 {
     // Sync asks from a background thread; the dialog opens in the main window, on the UI thread.
-    public Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects, CancellationToken cancellationToken = default)
+    public Task<bool> ApproveAsync(OutboundDeletions deletions, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return UiThread.RunAsync(() => dialogs.ApproveDeletionAsync(deletedObjects, cancellationToken)).Unwrap();
+        return UiThread.RunAsync(() => dialogs.ApproveDeletionAsync(deletions, cancellationToken)).Unwrap();
     }
 }

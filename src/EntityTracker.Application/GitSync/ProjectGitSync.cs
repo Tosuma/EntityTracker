@@ -140,7 +140,7 @@ public interface ILocalGitTransport
 
 public interface IOutboundDeletionApproval
 {
-    Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects, CancellationToken cancellationToken = default);
+    Task<bool> ApproveAsync(OutboundDeletions deletions, CancellationToken cancellationToken = default);
 }
 
 public interface IProjectUnsavedEditsGate
@@ -253,7 +253,7 @@ public sealed partial class ProjectGitSyncService(
         await editGate.WaitUntilReadyAsync(projectId, token);
     }
 
-    private Task<bool> ApproveDeletionsAsync(IReadOnlyList<string> deletions,
+    private Task<bool> ApproveDeletionsAsync(OutboundDeletions deletions,
         ProjectSyncMode mode, CancellationToken token) =>
         mode == ProjectSyncMode.Automatic
             ? throw new ProjectSyncDeletionApprovalRequiredException()
@@ -701,8 +701,8 @@ public sealed partial class ProjectGitSyncService(
             if (link.LastSnapshotHash != basePackage.Sha256 &&
                 repositorySnapshot.FormatVersion == ProjectSnapshot.CurrentFormatVersion)
                 throw new InvalidOperationException("The repository snapshot changed since linking. Conflict review is required.");
-            IReadOnlyList<string> deletions = FindDeletions(repositorySnapshot, read.Snapshot!);
-            if (deletions.Count > 0)
+            OutboundDeletions deletions = FindDeletions(repositorySnapshot, read.Snapshot!);
+            if (deletions.Items.Count > 0)
             {
                 progress?.Report(ProjectSyncPhase.Reviewing);
                 if (!await ApproveDeletionsAsync(deletions, mode, token))
@@ -939,14 +939,14 @@ public sealed partial class ProjectGitSyncService(
     /// <summary>
     /// Describes, by name, what the repository loses when sync writes <paramref name="current"/> over
     /// <paramref name="previous"/>: one line per removed developer, Tracker, entity or dependency, with
-    /// the history that goes with it counted rather than listed.
+    /// the history that goes with it counted rather than listed, and the totals per type.
     /// </summary>
-    private static IReadOnlyList<string> FindDeletions(ProjectSnapshot previous, ProjectSnapshot current)
+    private static OutboundDeletions FindDeletions(ProjectSnapshot previous, ProjectSnapshot current)
     {
-        List<string> deleted = [];
+        List<EntityNameText> deleted = [];
         HashSet<Guid> developerIds = (current.Developers ?? []).Select(d => d.Id).ToHashSet();
         deleted.AddRange((previous.Developers ?? []).Where(d => !developerIds.Contains(d.Id))
-            .Select(d => $"Developer {Quote(string.IsNullOrWhiteSpace(d.DisplayName) ? d.Initials : d.DisplayName)}"));
+            .Select(d => new EntityNameText($"Developer {Quote(string.IsNullOrWhiteSpace(d.DisplayName) ? d.Initials : d.DisplayName)}")));
         HashSet<Guid> trackerIds = current.Trackers.Select(t => t.Id).ToHashSet();
         // Both sides in the current format, so a format upgrade is not a deletion.
         foreach (SnapshotTracker tracker in ByName(previous.Trackers).Select(ProjectSnapshotUpgrade.ToCurrentDependencies))
@@ -969,8 +969,8 @@ public sealed partial class ProjectGitSyncService(
                 string owned = Counts(
                     (removed.Dependencies.Count, "dependency", "dependencies"),
                     (removedEvents.Count(e => e.EntityId == removed.Id), "status change", "status changes"));
-                deleted.Add($"Entity {Quote(removed.SourceName)} in {trackerName}" +
-                            (owned.Length == 0 ? "" : $", with its {owned}"));
+                deleted.Add(new("Entity ", EntityNameText.Name(removed.SourceName),
+                    $" in {trackerName}" + (owned.Length == 0 ? "" : $", with its {owned}")));
             }
             foreach (SnapshotEntity entity in tracker.Entities)
             {
@@ -978,8 +978,9 @@ public sealed partial class ProjectGitSyncService(
                 if (updated is null) continue;
                 deleted.AddRange(entity.Dependencies
                     .Where(d => updated.Dependencies.All(n => n.DependencyEntityId != d.DependencyEntityId))
-                    .Select(d => $"Dependency in {trackerName}: {Quote(entity.SourceName)} depends on " +
-                                 (names.TryGetValue(d.DependencyEntityId, out string? name) ? Quote(name) : "an unknown entity")));
+                    .Select(d => new EntityNameText($"Dependency in {trackerName}: ", EntityNameText.Name(entity.SourceName),
+                        " depends on ", names.TryGetValue(d.DependencyEntityId, out string? name)
+                            ? EntityNameText.Name(name) : "an unknown entity")));
             }
             string history = Counts(
                 (removedEvents.Count(e => remainingEntities.Contains(e.EntityId) || !names.ContainsKey(e.EntityId)),
@@ -988,14 +989,14 @@ public sealed partial class ProjectGitSyncService(
                     .Except(next.ProgressHistory.Select(e => e.SnapshotId)).Count(), "progress record", "progress records"));
             if (history.Length > 0) deleted.Add($"History in {trackerName}: {history}");
         }
-        return deleted;
+        return OutboundDeletions.Between(previous, current, deleted);
     }
 
     // The snapshot's Tracker order follows their IDs; a person reads the list by name.
     private static IEnumerable<SnapshotTracker> ByName(IEnumerable<SnapshotTracker> trackers) =>
         trackers.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Id);
 
-    private static string TrackerDeletion(SnapshotTracker tracker)
+    private static EntityNameText TrackerDeletion(SnapshotTracker tracker)
     {
         string contents = Counts(
             (tracker.Entities.Count, "entity", "entities"),

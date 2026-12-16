@@ -26,7 +26,7 @@ internal sealed class ScreenshotRepositoryFolderPicker : IProjectRepositoryFolde
 
 internal sealed class ScreenshotOutboundDeletionApproval : IOutboundDeletionApproval
 {
-    public Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects,
+    public Task<bool> ApproveAsync(OutboundDeletions deletions,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
 
