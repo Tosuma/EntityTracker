@@ -448,6 +448,12 @@ once, in time order.
 one side moved on. When both did, it reads the common base, the local and the remote snapshot,
 merges them field by field (`ProjectSnapshotMerger`) and writes the merge commit itself
 (`write-tree`, `commit-tree`, `update-ref`):
+- **The common base starts from the last synced commit, not from HEAD:** it is the merge base of
+  `ProjectSyncLink.LastCommonCommit` and the remote. The checkout can be ahead of SQLite, when a sync
+  stopped after its fast-forward or someone ran `git pull`. From HEAD, everything SQLite hadn't
+  received yet would look locally deleted.
+- **Only synced objects can be deleted:** if a merge would still delete a Tracker, entity or developer
+  that wasn't in the last synced snapshot, sync stops before asking for approval and changes nothing.
 - **Real conflicts go to the user:** only fields both sides changed differently become conflicts,
   for the **Review Project merge** dialog.
 - **The baseline is merged automatically:** it is bookkeeping of the last Sync from source, never
