@@ -242,6 +242,14 @@ source remembers about earlier syncs, is merged automatically.
 
 ![Project merge review: each conflict as a sentence, with the value each choice keeps](images/light/project-merge-review.png)
 
+Deletions made on this computer are approved before sync removes them from the shared repository. The
+dialog starts with the totals, then lists what each Tracker loses in a section that folds away. A large
+deletion also needs the number of entities typed.
+
+![Approval of repository deletions: totals at the top, then a section per Tracker listing what it loses](images/light/deletion-approval.png)
+
+![Approval of a large deletion: the sections are collapsed, and Approve deletion is disabled until the number of entities is typed](images/light/deletion-approval-large.png)
+
 ### Compare sibling Trackers
 
 The Project matrix aligns active entities by normalized source key and, like the Overview, opens on
