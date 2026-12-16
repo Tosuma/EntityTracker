@@ -39,7 +39,7 @@ public sealed partial class ProjectGitSyncService
             !PackagesEqual(checkout.SnapshotFiles, state.SnapshotFiles))
             throw new InvalidOperationException("The Project or checkout changed during reconciliation.");
         OutboundDeletions deleted = FindDeletions(incoming, merged);
-        if (deleted.Items.Count > 0)
+        if (deleted.Groups.Count > 0)
         {
             if (!await deletionApproval.ApproveAsync(deleted, token))
                 throw new InvalidOperationException("Outbound deletions were not approved.");
@@ -327,7 +327,7 @@ public sealed partial class ProjectGitSyncService
             !PackagesEqual(checkout.SnapshotFiles, state.SnapshotFiles))
             throw new InvalidOperationException("The repository changed during review. Retry sync.");
         OutboundDeletions deletions = FindDeletions(remoteSnapshot, merged);
-        if (deletions.Items.Count > 0)
+        if (deletions.Groups.Count > 0)
         {
             if (basis is not null && link.LastCommonCommit is not null)
                 RequireDeletionsWereSynced(remoteSnapshot, merged, baseCommit == link.LastCommonCommit
@@ -420,9 +420,8 @@ public sealed partial class ProjectGitSyncService
     private static OutboundDeletions FullDeletionSet(ProjectSnapshot snapshot)
     {
         int developers = (snapshot.Developers ?? []).Count;
-        string project = $"Project {Quote(snapshot.Project.Name)}";
-        List<EntityNameText> deleted = [developers == 0 ? project
-            : $"{project}, with its {Counts((developers, "developer", "developers"))}"];
+        List<DeletionGroup> deleted = [new($"Project {snapshot.Project.Name}", developers == 0 ? "The whole Project"
+            : $"The whole Project, with its {Counts((developers, "developer", "developers"))}", [])];
         deleted.AddRange(ByName(snapshot.Trackers).Select(ProjectSnapshotUpgrade.ToCurrentDependencies)
             .Select(TrackerDeletion));
         return OutboundDeletions.Between(snapshot, null, deleted);

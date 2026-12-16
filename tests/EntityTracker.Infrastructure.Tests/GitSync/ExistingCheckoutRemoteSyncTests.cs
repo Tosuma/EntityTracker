@@ -281,7 +281,7 @@ public sealed class ExistingCheckoutRemoteSyncTests
 
         Assert.Equal("Current", (await sync.SyncNowAsync(projectId)).SyncStatus);
 
-        Assert.StartsWith("Tracker “Archive”", Assert.Single(Assert.Single(approval.Calls)), StringComparison.Ordinal);
+        Assert.Equal("Tracker Archive", Assert.Single(Assert.Single(approval.Deletions).Groups).Title);
         SnapshotTracker delivery = Assert.Single(workspace.ReadRemote().Trackers);
         Assert.Contains(delivery.Entities, e => e.SourceName == "Invoices");
     }
@@ -489,7 +489,11 @@ public sealed class ExistingCheckoutRemoteSyncTests
         await sync.SyncNowAsync(projectId);
 
         IReadOnlyList<string> deletionSet = Assert.Single(approval.Calls);
-        Assert.Equal(["Tracker “Archive” and everything in it: 1 entity, 1 progress record"], deletionSet);
+        Assert.Equal(
+        [
+            "Tracker Archive: The whole Tracker, with its 1 entity, 1 progress record",
+            $"Entity {Assert.Single(removed.Entities).SourceName}"
+        ], deletionSet);
         Assert.DoesNotContain(deletionSet, line => line.Contains(removed.Id.ToString("D")));
     }
 
@@ -528,9 +532,11 @@ public sealed class ExistingCheckoutRemoteSyncTests
 
         Assert.Equal(
         [
-            "Developer “Grace”",
-            "Entity Customers in Tracker “Delivery”, with its 1 status change",
-            "Dependency in Tracker “Delivery”: Orders depends on Customers"
+            "Developers: 1 developer",
+            "Grace",
+            "Tracker Delivery: 1 entity, 1 dependency",
+            "Entity Customers, with its 1 status change",
+            "Dependency: Orders depends on Customers"
         ], Assert.Single(approval.Calls));
         OutboundDeletions deletions = Assert.Single(approval.Deletions);
         Assert.Equal(1, deletions.Entities.Deleted);
@@ -538,7 +544,8 @@ public sealed class ExistingCheckoutRemoteSyncTests
         Assert.Equal(1, deletions.Dependencies.Deleted);
         Assert.Equal(1, deletions.Developers.Deleted);
         Assert.Equal(new DeletionCount(0, 2), deletions.Trackers);
-        Assert.Equal(["Customers", "Orders", "Customers"], deletions.Items.SelectMany(item => item.Parts)
+        Assert.Equal(["Customers", "Orders", "Customers"], deletions.Groups.SelectMany(group => group.Items)
+            .SelectMany(item => item.Parts)
             .Where(part => part.IsEntityName).Select(part => part.Text));
         Assert.False(deletions.IsLarge);
     }
@@ -758,10 +765,10 @@ public sealed class ExistingCheckoutRemoteSyncTests
         Assert.Equal(2, approval.Calls.Count);
         Assert.Equal(
         [
-            "Project “Remote update”, with its 2 developers",
-            "Tracker “Archive” and everything in it: 1 entity, 1 progress record",
-            "Tracker “Delivery” and everything in it: 3 entities, 2 dependencies, 3 status changes, 2 progress records"
-        ], approval.Calls[1]);
+            "Project Remote update: The whole Project, with its 2 developers",
+            "Tracker Archive: The whole Tracker, with its 1 entity, 1 progress record",
+            "Tracker Delivery: The whole Tracker, with its 3 entities, 2 dependencies, 3 status changes, 2 progress records"
+        ], approval.Deletions[1].Groups.Select(group => $"{group.Title}: {group.Summary}"));
         Assert.Equal($"{localHead} {remoteHead}", workspace.Git(publisherCheckout,
             "show", "-s", "--format=%P", "HEAD"));
         Assert.Null(await sync.GetLinkAsync(projectId));
@@ -1495,7 +1502,9 @@ public sealed class ExistingCheckoutRemoteSyncTests
         public Task<bool> ApproveAsync(OutboundDeletions deletions,
             CancellationToken cancellationToken = default)
         {
-            Calls.Add(deletions.Items.Select(item => item.PlainText).ToArray());
+            // Each group's heading, then its lines.
+            Calls.Add(deletions.Groups.SelectMany(group => group.Items.Select(item => item.PlainText)
+                .Prepend($"{group.Title}: {group.Summary}")).ToArray());
             Deletions.Add(deletions);
             return Task.FromResult(true);
         }
@@ -1546,7 +1555,7 @@ public sealed class ExistingCheckoutRemoteSyncTests
         public async Task<bool> ApproveAsync(OutboundDeletions deletions,
             CancellationToken cancellationToken = default)
         {
-            Assert.Contains(deletions.Items, item => item.PlainText.StartsWith("Project ", StringComparison.Ordinal));
+            Assert.Contains(deletions.Groups, group => group.Title.StartsWith("Project ", StringComparison.Ordinal));
             await mutate();
             return true;
         }

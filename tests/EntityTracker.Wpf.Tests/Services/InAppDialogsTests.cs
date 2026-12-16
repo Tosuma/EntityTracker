@@ -56,7 +56,7 @@ public sealed class InAppDialogsTests
     {
         InAppDialogs dialogs = new();
         Task<bool> approval = dialogs.ApproveDeletionAsync(
-            new OutboundDeletions(["Tracker: Delivery"], new(1, 2), default, default, default));
+            new OutboundDeletions([new("Tracker Delivery", "the whole Tracker", [])], new(1, 2), default, default, default));
         Task<IReadOnlyDictionary<string, MergeSide>?> review = dialogs.ReviewMergeAsync(
             [new ProjectMergeConflict("Tracker/1", ProjectConflictKind.Addition, null, "Local", "Remote")]);
         Assert.True(dialogs.IsDeletionApprovalOpen);

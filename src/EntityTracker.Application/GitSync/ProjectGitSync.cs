@@ -702,7 +702,7 @@ public sealed partial class ProjectGitSyncService(
                 repositorySnapshot.FormatVersion == ProjectSnapshot.CurrentFormatVersion)
                 throw new InvalidOperationException("The repository snapshot changed since linking. Conflict review is required.");
             OutboundDeletions deletions = FindDeletions(repositorySnapshot, read.Snapshot!);
-            if (deletions.Items.Count > 0)
+            if (deletions.Groups.Count > 0)
             {
                 progress?.Report(ProjectSyncPhase.Reviewing);
                 if (!await ApproveDeletionsAsync(deletions, mode, token))
@@ -938,15 +938,18 @@ public sealed partial class ProjectGitSyncService(
 
     /// <summary>
     /// Describes, by name, what the repository loses when sync writes <paramref name="current"/> over
-    /// <paramref name="previous"/>: one line per removed developer, Tracker, entity or dependency, with
-    /// the history that goes with it counted rather than listed, and the totals per type.
+    /// <paramref name="previous"/>: the removed developers, then a group per Tracker with one line per
+    /// removed entity or dependency, with the history that goes with it counted rather than listed.
     /// </summary>
     private static OutboundDeletions FindDeletions(ProjectSnapshot previous, ProjectSnapshot current)
     {
-        List<EntityNameText> deleted = [];
+        List<DeletionGroup> deleted = [];
         HashSet<Guid> developerIds = (current.Developers ?? []).Select(d => d.Id).ToHashSet();
-        deleted.AddRange((previous.Developers ?? []).Where(d => !developerIds.Contains(d.Id))
-            .Select(d => new EntityNameText($"Developer {Quote(string.IsNullOrWhiteSpace(d.DisplayName) ? d.Initials : d.DisplayName)}")));
+        EntityNameText[] developers = (previous.Developers ?? []).Where(d => !developerIds.Contains(d.Id))
+            .Select(d => new EntityNameText(string.IsNullOrWhiteSpace(d.DisplayName) ? d.Initials : d.DisplayName))
+            .ToArray();
+        if (developers.Length > 0)
+            deleted.Add(new DeletionGroup("Developers", Counts((developers.Length, "developer", "developers")), developers));
         HashSet<Guid> trackerIds = current.Trackers.Select(t => t.Id).ToHashSet();
         // Both sides in the current format, so a format upgrade is not a deletion.
         foreach (SnapshotTracker tracker in ByName(previous.Trackers).Select(ProjectSnapshotUpgrade.ToCurrentDependencies))
@@ -956,38 +959,33 @@ public sealed partial class ProjectGitSyncService(
                 deleted.Add(TrackerDeletion(tracker));
                 continue;
             }
-            string trackerName = $"Tracker {Quote(tracker.Name)}";
             SnapshotTracker next = ProjectSnapshotUpgrade.ToCurrentDependencies(
                 current.Trackers.Single(t => t.Id == tracker.Id));
             Dictionary<Guid, string> names = tracker.Entities.ToDictionary(e => e.Id, e => e.SourceName);
-            HashSet<Guid> remainingEntities = next.Entities.Select(e => e.Id).ToHashSet();
+            Dictionary<Guid, SnapshotEntity> remaining = next.Entities.ToDictionary(e => e.Id);
             HashSet<Guid> remainingEvents = next.StatusHistory.Select(e => e.EventId).ToHashSet();
             List<SnapshotStatusEvent> removedEvents = tracker.StatusHistory
                 .Where(e => !remainingEvents.Contains(e.EventId)).ToList();
-            foreach (SnapshotEntity removed in tracker.Entities.Where(e => !remainingEntities.Contains(e.Id)))
-            {
-                string owned = Counts(
-                    (removed.Dependencies.Count, "dependency", "dependencies"),
-                    (removedEvents.Count(e => e.EntityId == removed.Id), "status change", "status changes"));
-                deleted.Add(new("Entity ", EntityNameText.Name(removed.SourceName),
-                    $" in {trackerName}" + (owned.Length == 0 ? "" : $", with its {owned}")));
-            }
-            foreach (SnapshotEntity entity in tracker.Entities)
-            {
-                SnapshotEntity? updated = next.Entities.SingleOrDefault(e => e.Id == entity.Id);
-                if (updated is null) continue;
-                deleted.AddRange(entity.Dependencies
-                    .Where(d => updated.Dependencies.All(n => n.DependencyEntityId != d.DependencyEntityId))
-                    .Select(d => new EntityNameText($"Dependency in {trackerName}: ", EntityNameText.Name(entity.SourceName),
+            EntityNameText[] entities = tracker.Entities.Where(e => !remaining.ContainsKey(e.Id))
+                .Select(e => EntityDeletion(e, removedEvents)).ToArray();
+            EntityNameText[] dependencies = tracker.Entities.Where(e => remaining.ContainsKey(e.Id))
+                .SelectMany(entity => entity.Dependencies
+                    .Where(d => remaining[entity.Id].Dependencies.All(n => n.DependencyEntityId != d.DependencyEntityId))
+                    .Select(d => new EntityNameText("Dependency: ", EntityNameText.Name(entity.SourceName),
                         " depends on ", names.TryGetValue(d.DependencyEntityId, out string? name)
-                            ? EntityNameText.Name(name) : "an unknown entity")));
-            }
+                            ? EntityNameText.Name(name) : "an unknown entity")))
+                .ToArray();
             string history = Counts(
-                (removedEvents.Count(e => remainingEntities.Contains(e.EntityId) || !names.ContainsKey(e.EntityId)),
+                (removedEvents.Count(e => remaining.ContainsKey(e.EntityId) || !names.ContainsKey(e.EntityId)),
                     "status change", "status changes"),
                 (tracker.ProgressHistory.Select(e => e.SnapshotId)
                     .Except(next.ProgressHistory.Select(e => e.SnapshotId)).Count(), "progress record", "progress records"));
-            if (history.Length > 0) deleted.Add($"History in {trackerName}: {history}");
+            EntityNameText[] items = [.. entities, .. dependencies,
+                .. history.Length == 0 ? Array.Empty<EntityNameText>() : [$"History: {history}"]];
+            if (items.Length == 0) continue;
+            string objects = Counts((entities.Length, "entity", "entities"),
+                (dependencies.Length, "dependency", "dependencies"));
+            deleted.Add(new DeletionGroup($"Tracker {tracker.Name}", objects.Length == 0 ? "History" : objects, items));
         }
         return OutboundDeletions.Between(previous, current, deleted);
     }
@@ -996,15 +994,24 @@ public sealed partial class ProjectGitSyncService(
     private static IEnumerable<SnapshotTracker> ByName(IEnumerable<SnapshotTracker> trackers) =>
         trackers.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Id);
 
-    private static EntityNameText TrackerDeletion(SnapshotTracker tracker)
+    private static DeletionGroup TrackerDeletion(SnapshotTracker tracker)
     {
         string contents = Counts(
             (tracker.Entities.Count, "entity", "entities"),
             (tracker.Entities.Sum(e => e.Dependencies.Count), "dependency", "dependencies"),
             (tracker.StatusHistory.Count, "status change", "status changes"),
             (tracker.ProgressHistory.Count, "progress record", "progress records"));
-        string name = $"Tracker {Quote(tracker.Name)}";
-        return contents.Length == 0 ? name : $"{name} and everything in it: {contents}";
+        return new DeletionGroup($"Tracker {tracker.Name}",
+            contents.Length == 0 ? "The whole Tracker" : $"The whole Tracker, with its {contents}",
+            tracker.Entities.Select(e => EntityDeletion(e, tracker.StatusHistory)).ToArray());
+    }
+
+    private static EntityNameText EntityDeletion(SnapshotEntity entity, IEnumerable<SnapshotStatusEvent> removedEvents)
+    {
+        string owned = Counts(
+            (entity.Dependencies.Count, "dependency", "dependencies"),
+            (removedEvents.Count(e => e.EntityId == entity.Id), "status change", "status changes"));
+        return new("Entity ", EntityNameText.Name(entity.SourceName), owned.Length == 0 ? "" : $", with its {owned}");
     }
 
     private static string Quote(string name) => $"“{name}”";

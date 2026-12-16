@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using EntityTracker.Application;
 using EntityTracker.Application.GitSync;
 using EntityTracker.Wpf.ViewModels;
 
@@ -20,7 +21,7 @@ public sealed class OutboundDeletionApprovalDialogViewModelTests
     [Fact]
     public void OnlyHistoryDeletedShowsNoTotals() =>
         Assert.False(new OutboundDeletionApprovalDialogViewModel(
-            new OutboundDeletions(["History"], default, default, default, default)).HasTotals);
+            new OutboundDeletions([new("Tracker Delivery", "history", ["History: 1 status change"])], default, default, default, default)).HasTotals);
 
     [Fact]
     public void ASmallDeletionIsApprovedWithoutTyping()
@@ -50,6 +51,23 @@ public sealed class OutboundDeletionApprovalDialogViewModelTests
         approval.TypedCount = Number(1859);
         Assert.True(approval.CanApprove);
         Assert.Contains(nameof(approval.CanApprove), changed);
+    }
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public void SectionsOpenExpandedOnlyForAShortList(int lines, bool expanded)
+    {
+        OutboundDeletionApprovalDialogViewModel approval = new(new OutboundDeletions(
+        [
+            new("Project Commerce", "the whole Project", []),
+            new("Tracker Delivery", "1 entity", ["Entity"]),
+            new("Tracker Archive", "entities", Enumerable.Repeat<EntityNameText>("Entity", lines - 1).ToArray())
+        ], default, default, default, default));
+
+        Assert.Equal([false, expanded, expanded], approval.Sections.Select(section => section.IsExpanded));
+        Assert.Equal([false, true, true], approval.Sections.Select(section => section.HasItems));
+        Assert.Equal("Tracker Delivery: 1 entity", approval.Sections[1].AutomationName);
     }
 
     private static OutboundDeletions Entities(int deleted, int total) =>

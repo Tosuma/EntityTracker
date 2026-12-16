@@ -228,7 +228,8 @@ Destructive actions require confirmation where the workflow already calls for it
 - Coral confirms anything that removes something from view: Archive, Recycle, Retire and Permanently delete.
 - A deletion for everyone (the approval of repository deletions) starts with the totals per type ("859 of
   1,330 entities"). When it is large, the number of entities must be typed before **Approve deletion** is
-  enabled. The list scrolls between the two, so both stay in view.
+  enabled. The list scrolls between the two, so both stay in view, and
+  has a collapsible section (`Expander`) per Tracker, collapsed when there are more than 20 lines.
 - Dialogs: every in-app dialog is a `ModalDialog`. It dims the page, keeps Tab inside, moves the focus in
   and back to what opened it, and closes on Esc (an open list inside takes the first Esc, and only the
   top dialog closes). Sizes: **Small** (560) for questions and short forms, **Medium** (680) for lists,

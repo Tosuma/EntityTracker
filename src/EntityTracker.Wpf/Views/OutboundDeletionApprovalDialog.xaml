@@ -4,6 +4,12 @@
              xmlns:controls="clr-namespace:EntityTracker.Wpf.Controls">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <DataTemplate x:Key="SectionHeading">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding Summary}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
     <!-- Asked by a sync that would delete items from the shared repository; the sync waits for the answer.
          The control's DataContext is InAppDialogs; the dialog's is the approval.
@@ -36,31 +42,37 @@
                          AutomationProperties.Name="{Binding TypedCountPrompt}"
                          Text="{Binding TypedCount, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
-            <!-- Virtualized: a large deletion can list thousands of items. -->
-            <ItemsControl x:Name="DeletedItems" ItemsSource="{Binding Items}" IsTabStop="False"
-                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
-                          VirtualizingPanel.VirtualizationMode="Recycling"
-                          AutomationProperties.Name="Items to delete from the repository">
-                <ItemsControl.Template>
-                    <ControlTemplate TargetType="ItemsControl">
-                        <ScrollViewer CanContentScroll="True" Focusable="True" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      AutomationProperties.Name="Items to delete from the repository">
-                            <ItemsPresenter />
-                        </ScrollViewer>
-                    </ControlTemplate>
-                </ItemsControl.Template>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <controls:EntityNameTextBlock Padding="0,4" EntityText="{Binding}" TextWrapping="Wrap" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          CanContentScroll="False">
+                <!-- A section per Tracker. A large deletion opens with them collapsed. -->
+                <ItemsControl x:Name="DeletionSections" ItemsSource="{Binding Sections}" IsTabStop="False"
+                              AutomationProperties.Name="Items to delete from the repository">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Border Style="{StaticResource ReviewItemCardStyle}"
+                                        Visibility="{Binding IsHeadingOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ContentControl Focusable="False" Content="{Binding}" ContentTemplate="{StaticResource SectionHeading}" />
+                                </Border>
+                                <Expander Margin="0,0,0,8" IsExpanded="{Binding IsExpanded}"
+                                          Visibility="{Binding HasItems, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                          AutomationProperties.Name="{Binding AutomationName}">
+                                    <Expander.Header>
+                                        <ContentControl Focusable="False" Content="{Binding}" ContentTemplate="{StaticResource SectionHeading}" />
+                                    </Expander.Header>
+                                    <ItemsControl ItemsSource="{Binding Items}" IsTabStop="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <controls:EntityNameTextBlock Padding="0,4" EntityText="{Binding}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </DockPanel>
     </controls:ModalDialog>
 </UserControl>

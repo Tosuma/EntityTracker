@@ -5,10 +5,15 @@ namespace EntityTracker.Application.GitSync;
 /// <summary>How many objects of one type a sync would delete, out of how many the repository has.</summary>
 public readonly record struct DeletionCount(int Deleted, int Total);
 
-/// <summary>What a sync would delete from the shared repository, for the user to approve.</summary>
+/// <summary>What a sync would delete in one place: a Tracker, the developers, or the Project itself.</summary>
+/// <param name="Title">Where, such as "Tracker Delivery".</param>
+/// <param name="Summary">How much, such as "2 entities, 1 dependency".</param>
 /// <param name="Items">One line per deleted object, with exact entity names marked.</param>
+public sealed record DeletionGroup(string Title, string Summary, IReadOnlyList<EntityNameText> Items);
+
+/// <summary>What a sync would delete from the shared repository, for the user to approve.</summary>
 public sealed record OutboundDeletions(
-    IReadOnlyList<EntityNameText> Items,
+    IReadOnlyList<DeletionGroup> Groups,
     DeletionCount Trackers,
     DeletionCount Entities,
     DeletionCount Dependencies,
@@ -33,12 +38,12 @@ public sealed record OutboundDeletions(
     /// a null <paramref name="current"/> deletes the whole Project.
     /// </summary>
     internal static OutboundDeletions Between(ProjectSnapshot previous, ProjectSnapshot? current,
-        IReadOnlyList<EntityNameText> items)
+        IReadOnlyList<DeletionGroup> groups)
     {
         // Both sides in the current format, so a format upgrade is not a deletion.
         SnapshotTracker[] before = previous.Trackers.Select(ProjectSnapshotUpgrade.ToCurrentDependencies).ToArray();
         SnapshotTracker[] after = (current?.Trackers ?? []).Select(ProjectSnapshotUpgrade.ToCurrentDependencies).ToArray();
-        return new OutboundDeletions(items,
+        return new OutboundDeletions(groups,
             Count(before.Select(t => t.Id), after.Select(t => t.Id)),
             Count(Entities(before), Entities(after)),
             Count(Dependencies(before), Dependencies(after)),
