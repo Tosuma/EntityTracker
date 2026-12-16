@@ -38,8 +38,8 @@ public sealed partial class ProjectGitSyncService
         if (current.Revision != read.Revision || checkout.Head != state.Head ||
             !PackagesEqual(checkout.SnapshotFiles, state.SnapshotFiles))
             throw new InvalidOperationException("The Project or checkout changed during reconciliation.");
-        IReadOnlyList<string> deleted = FindDeletions(incoming, merged);
-        if (deleted.Count > 0)
+        OutboundDeletions deleted = FindDeletions(incoming, merged);
+        if (deleted.Groups.Count > 0)
         {
             if (!await deletionApproval.ApproveAsync(deleted, token))
                 throw new InvalidOperationException("Outbound deletions were not approved.");
@@ -326,8 +326,8 @@ public sealed partial class ProjectGitSyncService
             checkout.Branch != link.Branch || checkout.UpstreamIdentity != link.UpstreamIdentity ||
             !PackagesEqual(checkout.SnapshotFiles, state.SnapshotFiles))
             throw new InvalidOperationException("The repository changed during review. Retry sync.");
-        IReadOnlyList<string> deletions = FindDeletions(remoteSnapshot, merged);
-        if (deletions.Count > 0)
+        OutboundDeletions deletions = FindDeletions(remoteSnapshot, merged);
+        if (deletions.Groups.Count > 0)
         {
             if (basis is not null && link.LastCommonCommit is not null)
                 RequireDeletionsWereSynced(remoteSnapshot, merged, baseCommit == link.LastCommonCommit
@@ -417,15 +417,14 @@ public sealed partial class ProjectGitSyncService
         return current;
     }
 
-    private static IReadOnlyList<string> FullDeletionSet(ProjectSnapshot snapshot)
+    private static OutboundDeletions FullDeletionSet(ProjectSnapshot snapshot)
     {
         int developers = (snapshot.Developers ?? []).Count;
-        string project = $"Project {Quote(snapshot.Project.Name)}";
-        List<string> deleted = [developers == 0 ? project
-            : $"{project}, with its {Counts((developers, "developer", "developers"))}"];
+        List<DeletionGroup> deleted = [new($"Project {snapshot.Project.Name}", developers == 0 ? "The whole Project"
+            : $"The whole Project, with its {Counts((developers, "developer", "developers"))}", [])];
         deleted.AddRange(ByName(snapshot.Trackers).Select(ProjectSnapshotUpgrade.ToCurrentDependencies)
             .Select(TrackerDeletion));
-        return deleted;
+        return OutboundDeletions.Between(snapshot, null, deleted);
     }
 
     private static ProjectSnapshot AppendMergedProgress(ProjectSnapshot snapshot,

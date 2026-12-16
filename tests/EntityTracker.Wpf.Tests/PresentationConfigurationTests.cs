@@ -2190,6 +2190,7 @@ public sealed class PresentationConfigurationTests
             element.Name.LocalName == "Button" && (string?)element.Attribute("Content") == "Cancel");
 
         Assert.Null(approve.Attribute("IsDefault"));
+        Assert.Equal("{Binding CanApprove}", (string?)approve.Attribute("IsEnabled"));
         Assert.Equal("True", (string?)cancel.Attribute("IsDefault"));
     }
 

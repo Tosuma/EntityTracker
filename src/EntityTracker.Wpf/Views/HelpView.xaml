@@ -207,7 +207,7 @@
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Sync and resolve changes" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="Automatic sync checks linked Projects after startup and at the interval in Settings › Sync. It waits while an edit is unfinished. Use Sync now to review conflicts or approve outbound deletions." />
+                           Text="Automatic sync checks linked Projects after startup and at the interval in Settings › Sync. It waits while an edit is unfinished. Use Sync now to review conflicts or approve outbound deletions. A large deletion asks you to type the number of entities first." />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="When you close EntityTracker with pending changes, it tries to sync them. Choose Close without syncing to skip that attempt. If sync fails, the app stays open and explains why." />
 

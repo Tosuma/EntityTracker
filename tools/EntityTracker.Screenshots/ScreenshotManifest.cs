@@ -31,6 +31,8 @@ internal static class ScreenshotManifest
         "project-sync-action-needed.png",
         "closing-sync.png",
         "project-merge-review.png",
+        "deletion-approval.png",
+        "deletion-approval-large.png",
         "git-identity.png",
         "git-identity-confirm-cancel.png",
         "sync-states.png",

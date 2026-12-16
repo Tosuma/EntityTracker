@@ -219,7 +219,7 @@ public sealed class InterruptedSyncRepairTests
 
     private sealed class ApproveDeletions : IOutboundDeletionApproval
     {
-        public Task<bool> ApproveAsync(IReadOnlyList<string> deletedObjects, CancellationToken cancellationToken = default) =>
+        public Task<bool> ApproveAsync(OutboundDeletions deletions, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
     }
 
