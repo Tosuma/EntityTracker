@@ -437,9 +437,16 @@ once, in time order.
   - a Tracker's Sync from source baseline is nested JSON in `tracker.json` (`syncBaseline`).
     Formats up to 6 kept it as one escaped JSON string (`syncBaselineJson`), which is still read.
 - **Line endings:** Git for Windows usually checks text files out with `\r\n` (`core.autocrlf`).
-  `SystemGitTransport` therefore reads the files on disk back with `\n`. Comparing them byte for byte
+  `SystemGitTransport` therefore hands out every file with `\n`. Comparing them byte for byte
   with what the app writes would otherwise see every file as changed. This loses nothing, because
   the JSON writer escapes line breaks inside values.
+- **Read from Git, once per sync:** a sync looks at the checkout several times. `git status` says each
+  time whether it is clean, without opening the files, so `SystemGitTransport.InspectAsync` reads the
+  content of HEAD with one `git cat-file --batch` and keeps it by object ID until the sync releases its
+  lock. Opening each file instead took minutes for 16,000 files on a PC that scans every file it opens.
+  Only a file Git was told not to check (`assume-unchanged`, `skip-worktree`) is read from disk.
+- **Size limits:** a snapshot can have 100,000 files and 512 MB. Versions up to 12.0.0 refuse more than
+  20,000 files, so everyone needs a later version before a Project grows past that.
 - **Formats 1–5:** they are read into the snapshot's Legacy fields and converted by
   `ProjectSnapshotUpgrade` (`ProjectSnapshot.FirstCurrentModelFormatVersion` is 6). A newer format
   that only changes the layout, like 7, needs no conversion.
