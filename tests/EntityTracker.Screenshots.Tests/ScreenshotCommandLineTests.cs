@@ -28,7 +28,7 @@ public sealed class ScreenshotCommandLineTests
     [Fact]
     public void Manifest_HasUniquePngNames()
     {
-        Assert.Equal(60, ScreenshotManifest.FileNames.Count);
+        Assert.Equal(62, ScreenshotManifest.FileNames.Count);
         Assert.Contains("sync-states.png", ScreenshotManifest.FileNames);
         Assert.Contains("project-schemas.png", ScreenshotManifest.FileNames);
         Assert.Contains("schema-editor.png", ScreenshotManifest.FileNames);
@@ -57,6 +57,8 @@ public sealed class ScreenshotCommandLineTests
         Assert.Contains("project-sync-progress.png", ScreenshotManifest.FileNames);
         Assert.Contains("project-sync-action-needed.png", ScreenshotManifest.FileNames);
         Assert.Contains("project-merge-review.png", ScreenshotManifest.FileNames);
+        Assert.Contains("deletion-approval.png", ScreenshotManifest.FileNames);
+        Assert.Contains("deletion-approval-large.png", ScreenshotManifest.FileNames);
         Assert.Contains("git-identity.png", ScreenshotManifest.FileNames);
         Assert.Contains("closing-sync.png", ScreenshotManifest.FileNames);
         Assert.Contains("update-available.png", ScreenshotManifest.FileNames);

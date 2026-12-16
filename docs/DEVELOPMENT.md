@@ -454,6 +454,9 @@ merges them field by field (`ProjectSnapshotMerger`) and writes the merge commit
   received yet would look locally deleted.
 - **Only synced objects can be deleted:** if a merge would still delete a Tracker, entity or developer
   that wasn't in the last synced snapshot, sync stops before asking for approval and changes nothing.
+- **Large deletions need more than a click:** `OutboundDeletions.IsLarge` is true for more than 20
+  entities, or for at least 5 that are more than 10% of the Project's. The approval dialog then asks for
+  the number of entities to be typed.
 - **Real conflicts go to the user:** only fields both sides changed differently become conflicts,
   for the **Review Project merge** dialog.
 - **The baseline is merged automatically:** it is bookkeeping of the last Sync from source, never

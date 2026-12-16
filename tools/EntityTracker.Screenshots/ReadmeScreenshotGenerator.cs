@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 
+using EntityTracker.Application;
 using EntityTracker.Application.History;
 using EntityTracker.Application.Lifecycle;
 using EntityTracker.Application.ManualCreation;
@@ -254,6 +255,7 @@ internal sealed class ReadmeScreenshotGenerator
             await renderer.CaptureAsync("project-merge-review.png", settleMilliseconds: 900);
             shell.Dialogs.AnswerMergeReview(null);
             await mergeReview;
+            await CaptureDeletionApprovalAsync(shell, renderer);
             await CaptureGitIdentityDialogAsync(shell, renderer);
             await CaptureSyncStatesAsync(window, workspace.StagingDirectory);
             await renderer.BringNamedElementIntoViewAndCaptureAsync(
@@ -502,6 +504,36 @@ internal sealed class ReadmeScreenshotGenerator
             "The Tracker restore did not return to the Project dashboard.",
             cancellationToken);
         await renderer.CaptureAsync("project-dashboard-tracker-restored.png");
+    }
+
+    /// <summary>The approval of repository deletions: a small one, and a large one that needs its number typed.</summary>
+    private static async Task CaptureDeletionApprovalAsync(ShellViewModel shell, WpfScreenshotRenderer renderer)
+    {
+        static EntityNameText Entity(string name, string owned) => new("Entity ", EntityNameText.Name(name), $", with its {owned}");
+
+        var small = shell.Dialogs.ApproveDeletionAsync(new OutboundDeletions(
+        [
+            new("Tracker Delivery", "1 entity, 1 dependency",
+            [
+                Entity("legacy_orders", "2 dependencies, 3 status changes"),
+                new("Dependency: ", EntityNameText.Name("invoice_lines"), " depends on ", EntityNameText.Name("legacy_orders"))
+            ]),
+            new("Tracker Reporting", "1 entity", [Entity("sales_summary_old", "1 dependency")])
+        ], new(0, 2), new(2, 246), new(4, 512), new(0, 2)));
+        await renderer.CaptureAsync("deletion-approval.png", settleMilliseconds: 500);
+        shell.Dialogs.AnswerDeletionApproval(false);
+        await small;
+
+        var large = shell.Dialogs.ApproveDeletionAsync(new OutboundDeletions(
+        [
+            new("Tracker Delivery", "64 entities, 12 dependencies",
+                Enumerable.Range(1, 64).Select(number => Entity($"orders_{number}", "1 dependency")).ToArray()),
+            new("Tracker Reporting", "The whole Tracker, with its 38 entities, 71 dependencies",
+                Enumerable.Range(1, 38).Select(number => Entity($"report_{number}", "1 dependency")).ToArray())
+        ], new(1, 2), new(102, 246), new(147, 512), new(0, 2)));
+        await renderer.CaptureAsync("deletion-approval-large.png", settleMilliseconds: 500);
+        shell.Dialogs.AnswerDeletionApproval(false);
+        await large;
     }
 
     /// <summary>
