@@ -445,7 +445,7 @@ once, in time order.
   content of HEAD with one `git cat-file --batch` and keeps it by object ID until the sync releases its
   lock. Opening each file instead took minutes for 16,000 files on a PC that scans every file it opens.
   Only a file Git was told not to check (`assume-unchanged`, `skip-worktree`) is read from disk.
-- **Size limits:** a snapshot can have 100,000 files and 512 MB. Versions up to 12.0.0 refuse more than
+- **Size limits:** a snapshot can have 100,000 files and 512 MB. Versions up to 12.1.0 refuse more than
   20,000 files, so everyone needs a later version before a Project grows past that.
 - **Formats 1–5:** they are read into the snapshot's Legacy fields and converted by
   `ProjectSnapshotUpgrade` (`ProjectSnapshot.FirstCurrentModelFormatVersion` is 6). A newer format
