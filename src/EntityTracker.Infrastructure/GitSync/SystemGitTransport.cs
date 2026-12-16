@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -14,10 +15,11 @@ namespace EntityTracker.Infrastructure.GitSync;
 /// <summary>Runs the fixed Git operations needed for a user-managed Project checkout.</summary>
 public sealed class SystemGitTransport : ILocalGitTransport
 {
-    private const int MaxOutput = 4 * 1024 * 1024;
-    private const int MaxSnapshotFiles = 20_000;
+    // Room for the file list of a snapshot with MaxSnapshotFiles files.
+    private const int MaxOutput = 64 * 1024 * 1024;
+    internal const int MaxSnapshotFiles = 100_000;
     private const int MaxSnapshotFileBytes = 8 * 1024 * 1024;
-    private const long MaxSnapshotBytes = 128L * 1024 * 1024;
+    private const long MaxSnapshotBytes = 512L * 1024 * 1024;
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -63,6 +65,12 @@ public sealed class SystemGitTransport : ILocalGitTransport
     private readonly TimeProvider _clock;
 
     /// <summary>
+    /// The snapshot files read so far, by Git object ID, for each repository that is locked. An object ID
+    /// names its content, so a file is read once per sync, however many commits and checks it is in.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte[]>> _readBlobs = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Every Git command is logged: commands that change the repository or reach the remote at
     /// Information, read-only ones at Debug, and every failure at Error with Git's own message, with
     /// any credentials removed (<see cref="LogRedaction"/>). Snapshot files that
@@ -80,13 +88,18 @@ public sealed class SystemGitTransport : ILocalGitTransport
     public async Task<IAsyncDisposable> LockAsync(string path, CancellationToken cancellationToken = default)
     {
         string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
-        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full)));
+        string repository = RepositoryKey(full);
+        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(repository)));
         string lockPath = Path.Combine(Path.GetTempPath(), "entitytracker-git-" + key + ".lock");
         for (int attempt = 0; attempt < 200; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { return new GitFileLock(new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+            try
+            {
+                FileStream stream = new(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                _readBlobs[repository] = new ConcurrentDictionary<string, byte[]>(StringComparer.Ordinal);
+                return new GitFileLock(stream, () => _readBlobs.TryRemove(repository, out _));
+            }
             catch (IOException exception)
             {
                 if (attempt == 0)
@@ -96,6 +109,12 @@ public sealed class SystemGitTransport : ILocalGitTransport
         }
         _logger.LogWarning("Gave up waiting for another Git operation on {Repository} after 20 seconds.", full);
         throw new TimeoutException("Another Git operation is using this repository. Retry shortly.");
+    }
+
+    private static string RepositoryKey(string path)
+    {
+        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
     }
 
     public async Task<GitCheckoutRepair> RepairInterruptedSyncAsync(string path, bool discardSnapshotChanges,
@@ -214,6 +233,12 @@ public sealed class SystemGitTransport : ILocalGitTransport
             : top;
     }
 
+    /// <summary>
+    /// Checks the checkout and returns its snapshot. The checkout must be clean, which Git establishes from
+    /// each file's size and times without opening it, so its files are the ones of HEAD. They are read from
+    /// Git's own store in one go: opening thousands of small files one by one takes minutes on a PC that
+    /// scans every file that is opened.
+    /// </summary>
     public async Task<GitWorkingTreeState> InspectAsync(string path, CancellationToken cancellationToken = default)
     {
         string selected = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
@@ -249,6 +274,7 @@ public sealed class SystemGitTransport : ILocalGitTransport
         string branch = (await RunAsync(root, ["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken)).Trim();
         if (string.IsNullOrWhiteSpace(branch)) throw new ProjectSyncConfigurationException("Check out the linked branch with Git outside EntityTracker, then retry.");
         await RequireCommitIdentityAsync(root, cancellationToken);
+        string head = (await RunAsync(root, ["rev-parse", "--verify", "HEAD"], cancellationToken, true)).Trim();
         byte[] status = await RunBytesAsync(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], cancellationToken);
         if (status.Length > 0)
         {
@@ -257,16 +283,18 @@ public sealed class SystemGitTransport : ILocalGitTransport
                 root, dirty.Count, string.Join(", ", dirty.Take(MaxLoggedDirtyPaths).Select(entry => $"{entry.Code} {entry.Path}")));
             throw new InvalidOperationException("The working tree must be clean before linking or syncing.");
         }
-        byte[] tracked = await RunBytesAsync(root, ["ls-files", "-z"], cancellationToken);
-        string[] paths = SplitNull(tracked);
-        if (paths.Length > MaxSnapshotFiles)
+        // Each entry is a tag, a space and the path.
+        (char Tag, string Path)[] tracked = SplitNull(await RunBytesAsync(root, ["ls-files", "-v", "-z"], cancellationToken))
+            .Select(entry => (entry[0], entry[2..])).ToArray();
+        if (tracked.Length > MaxSnapshotFiles)
             throw new InvalidDataException("The repository has too many tracked files.");
-        foreach (string trackedPath in paths)
+        foreach ((_, string trackedPath) in tracked)
         {
             if (!IsAllowed(trackedPath))
                 throw new InvalidOperationException($"Unsupported tracked path: {trackedPath}. Use a dedicated Project repository.");
-            EnsureNoLinks(root, trackedPath);
+            if (!IsSnapshotPath(trackedPath)) EnsureNoLinks(root, trackedPath);
         }
+        EnsureNoSnapshotLinks(root, tracked.Select(entry => entry.Path));
         string upstream = (await RunAsync(root, ["for-each-ref", "--format=%(upstream:short)", "refs/heads/" + branch], cancellationToken)).Trim();
         string? upstreamIdentity = null;
         if (upstream.Length > 0)
@@ -276,17 +304,16 @@ public sealed class SystemGitTransport : ILocalGitTransport
                 (await RunAsync(root, ["config", "--get", "remote." + remote + ".url"], cancellationToken, true)).Trim();
             upstreamIdentity = upstream + ":" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(remoteUrl)));
         }
-        string head = (await RunAsync(root, ["rev-parse", "--verify", "HEAD"], cancellationToken, true)).Trim();
         Dictionary<string, byte[]> files = new(StringComparer.Ordinal);
-        long totalBytes = 0;
-        foreach (string trackedPath in paths.Where(p => p.StartsWith(".entitytracker/", StringComparison.Ordinal)))
-        {
-            string full = SafeSnapshotPath(root, trackedPath);
-            byte[] bytes = await ReadSnapshotFileAsync(full,
-                MaxSnapshotBytes - totalBytes, cancellationToken);
-            totalBytes += bytes.Length;
-            files.Add(trackedPath, bytes);
-        }
+        if (head.Length > 0)
+            foreach ((string trackedPath, byte[] bytes) in await ReadSnapshotTreeAsync(root, head, cancellationToken))
+                files.Add(trackedPath, WithUnixLineEndings(bytes));
+        // Git doesn't look for changes in a file marked assume-unchanged or skip-worktree, so read those.
+        foreach ((_, string trackedPath) in tracked.Where(entry => entry.Tag != 'H' && IsSnapshotPath(entry.Path)))
+            files[trackedPath] = await ReadSnapshotFileAsync(
+                SafeSnapshotPath(root, trackedPath), MaxSnapshotBytes, cancellationToken);
+        if ((await RunAsync(root, ["rev-parse", "--verify", "HEAD"], cancellationToken, true)).Trim() != head)
+            throw new InvalidOperationException("The checkout changed while it was being read. Retry.");
         return new GitWorkingTreeState(root, branch, upstreamIdentity, head.Length == 0 ? null : head, files);
     }
 
@@ -407,9 +434,28 @@ public sealed class SystemGitTransport : ILocalGitTransport
     private async Task<IReadOnlyDictionary<string, byte[]>> ReadBlobsAsync(
         string path, IReadOnlyList<(string Path, string ObjectId)> blobs, CancellationToken token)
     {
-        Dictionary<string, byte[]> files = new(StringComparer.Ordinal);
+        ConcurrentDictionary<string, byte[]> read = _readBlobs.TryGetValue(RepositoryKey(path), out var known)
+            ? known : new ConcurrentDictionary<string, byte[]>(StringComparer.Ordinal);
+        await ReadMissingBlobsAsync(path, blobs.Select(blob => blob.ObjectId).Distinct(StringComparer.Ordinal)
+            .Where(id => !read.ContainsKey(id)).ToArray(), read, token);
+        Dictionary<string, byte[]> files = new(blobs.Count, StringComparer.Ordinal);
         long totalBytes = 0;
-        if (blobs.Count == 0) return files;
+        foreach ((string relative, string objectId) in blobs)
+        {
+            byte[] bytes = read[objectId];
+            totalBytes += bytes.Length;
+            if (totalBytes > MaxSnapshotBytes)
+                throw new InvalidDataException("The repository snapshot exceeds the supported size.");
+            files.Add(relative, bytes);
+        }
+        return files;
+    }
+
+    private async Task ReadMissingBlobsAsync(string path, IReadOnlyList<string> objectIds,
+        ConcurrentDictionary<string, byte[]> read, CancellationToken token)
+    {
+        long totalBytes = 0;
+        if (objectIds.Count == 0) return;
         string[] args = ["cat-file", "--batch"];
         ValidateCommand(args);
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -433,10 +479,11 @@ public sealed class SystemGitTransport : ILocalGitTransport
         try
         {
             if (!process.Start()) throw new InvalidOperationException("System Git could not start.");
-            Task writer = WriteObjectIdsAsync(process.StandardInput, blobs, timeout.Token);
+            Task writer = WriteObjectIdsAsync(process.StandardInput, objectIds, timeout.Token);
             Task<byte[]> error = ReadBoundedAsync(process.StandardError.BaseStream, timeout.Token);
-            Stream output = process.StandardOutput.BaseStream;
-            foreach ((string relative, string objectId) in blobs)
+            // Buffered, since the headers are read byte by byte.
+            await using BufferedStream output = new(process.StandardOutput.BaseStream, 64 * 1024);
+            foreach (string objectId in objectIds)
             {
                 string header = await ReadBatchHeaderAsync(output, timeout.Token);
                 int length = ParseBatchHeader(header, objectId);
@@ -449,7 +496,7 @@ public sealed class SystemGitTransport : ILocalGitTransport
                 await output.ReadExactlyAsync(terminator, timeout.Token);
                 if (terminator[0] != (byte)'\n')
                     throw new InvalidDataException("Git returned an invalid snapshot blob terminator.");
-                files.Add(relative, bytes);
+                read[objectId] = bytes;
             }
             await writer;
             await process.WaitForExitAsync(timeout.Token);
@@ -461,8 +508,7 @@ public sealed class SystemGitTransport : ILocalGitTransport
                 throw new InvalidDataException("Git returned unexpected snapshot data.");
             }
             _logger.LogDebug("Git cat-file --batch in {Repository} read {FileCount} snapshot files ({Bytes} bytes) in {ElapsedMs} ms.",
-                path, files.Count, totalBytes, elapsed.ElapsedMilliseconds);
-            return files;
+                path, objectIds.Count, totalBytes, elapsed.ElapsedMilliseconds);
         }
         catch (OperationCanceledException)
         {
@@ -488,11 +534,11 @@ public sealed class SystemGitTransport : ILocalGitTransport
     }
 
     private static async Task WriteObjectIdsAsync(StreamWriter writer,
-        IReadOnlyList<(string Path, string ObjectId)> blobs, CancellationToken token)
+        IReadOnlyList<string> objectIds, CancellationToken token)
     {
         writer.NewLine = "\n";
-        foreach (var blob in blobs)
-            await writer.WriteLineAsync(blob.ObjectId.AsMemory(), token);
+        foreach (string objectId in objectIds)
+            await writer.WriteLineAsync(objectId.AsMemory(), token);
         await writer.FlushAsync(token);
         writer.Close();
     }
@@ -685,6 +731,34 @@ public sealed class SystemGitTransport : ILocalGitTransport
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                     throw new InvalidOperationException("Symlinks inside the snapshot are unsupported.");
         }
+    }
+
+    /// <summary>
+    /// Does what <see cref="EnsureNoLinks"/> does for every snapshot file at once. Listing a folder tells
+    /// which entries are links, so no file has to be looked up by itself.
+    /// </summary>
+    private static void EnsureNoSnapshotLinks(string root, IEnumerable<string> trackedPaths)
+    {
+        EnsureNoLinks(root, ".entitytracker");
+        DirectoryInfo snapshot = new(Path.Combine(root, ".entitytracker"));
+        if (!snapshot.Exists) return;
+        HashSet<string> links = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        Stack<DirectoryInfo> folders = new([snapshot]);
+        while (folders.TryPop(out DirectoryInfo? folder))
+        {
+            foreach (FileSystemInfo entry in folder.EnumerateFileSystemInfos())
+            {
+                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    links.Add(Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/'));
+                else if (entry is DirectoryInfo child)
+                    folders.Push(child);
+            }
+        }
+        if (links.Count == 0) return;
+        foreach (string trackedPath in trackedPaths)
+            for (int end = trackedPath.Length; end > 0; end = trackedPath.LastIndexOf('/', end - 1))
+                if (links.Contains(trackedPath[..end]))
+                    throw new InvalidOperationException("Symlinks inside the snapshot are unsupported.");
     }
 
     private static string SafeSnapshotPath(string root, string relative)
@@ -1015,8 +1089,13 @@ public sealed class SystemGitTransport : ILocalGitTransport
         return output.ToArray();
     }
 
-    private sealed class GitFileLock(FileStream stream) : IAsyncDisposable
+    private sealed class GitFileLock(FileStream stream, Action released) : IAsyncDisposable
     {
-        public ValueTask DisposeAsync() { stream.Dispose(); return ValueTask.CompletedTask; }
+        public ValueTask DisposeAsync()
+        {
+            released();
+            stream.Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }
