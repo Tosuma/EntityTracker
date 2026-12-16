@@ -284,8 +284,11 @@ public sealed partial class ProjectGitSyncService
         if (remoteSnapshot.Project.Id != projectId.Value)
             throw new InvalidOperationException("The upstream belongs to another Project.");
         bool sameHead = state.Head == remote.Head;
-        string? baseCommit = sameHead ? link.LastCommonCommit :
-            await git.MergeBaseAsync(link.RepositoryPath, state.Head, remote.Head, token);
+        // The base is what SQLite last shared with the remote, so it starts from the last synced commit. HEAD
+        // can be ahead of SQLite: a sync stopped after its fast-forward, or someone pulled by hand. From HEAD,
+        // everything SQLite has not received yet would look deleted here.
+        string? baseCommit = await git.MergeBaseAsync(link.RepositoryPath,
+            link.LastCommonCommit ?? state.Head, remote.Head, token);
         ProjectSnapshot? basis = null;
         if (baseCommit is not null)
         {
@@ -326,6 +329,11 @@ public sealed partial class ProjectGitSyncService
         IReadOnlyList<string> deletions = FindDeletions(remoteSnapshot, merged);
         if (deletions.Count > 0)
         {
+            if (basis is not null && link.LastCommonCommit is not null)
+                RequireDeletionsWereSynced(remoteSnapshot, merged, baseCommit == link.LastCommonCommit
+                    ? basis
+                    : codec.Decode(await git.ReadSnapshotAtCommitAsync(
+                        link.RepositoryPath, link.LastCommonCommit, token)));
             if (!await ApproveDeletionsAsync(deletions, mode, token))
                 throw new InvalidOperationException("Outbound deletions were not approved.");
             latest = await snapshots.ReadAsync(projectId, token);
@@ -373,6 +381,32 @@ public sealed partial class ProjectGitSyncService
                 attempt + 1, mode);
         }
         return await CompleteMergeAsync(pending, token);
+    }
+
+    /// <summary>
+    /// Nobody can have deleted what this copy of the Project never had, so such a deletion is a fault in the
+    /// merge and is not put to the user. Placeholders are left out, because a merge may fold them together;
+    /// dependencies and history too, because settling a conflict may drop them.
+    /// </summary>
+    private static void RequireDeletionsWereSynced(ProjectSnapshot remote, ProjectSnapshot merged,
+        ProjectSnapshot lastSynced)
+    {
+        // An entity that was a placeholder at the last sync is known too, also when it is a real one by now.
+        HashSet<Guid> known = Objects(lastSynced).Concat(Objects(merged)).Select(o => o.Id).ToHashSet();
+        string[] unknown = Objects(remote).Where(o => !o.IsPlaceholder && !known.Contains(o.Id))
+            .Select(o => o.Name).ToArray();
+        if (unknown.Length == 0) return;
+        throw new InvalidOperationException(
+            $"Sync stopped: it would delete {Counts((unknown.Length, "item", "items"))} this copy of the Project " +
+            $"never received, such as {unknown[0]}. Nothing was changed. Sync again; if this message returns, " +
+            "report it with the log file.");
+
+        static IEnumerable<(Guid Id, string Name, bool IsPlaceholder)> Objects(ProjectSnapshot snapshot) =>
+            (snapshot.Developers ?? []).Select(d => (d.Id,
+                $"Developer {Quote(string.IsNullOrWhiteSpace(d.DisplayName) ? d.Initials : d.DisplayName)}", false))
+            .Concat(snapshot.Trackers.Select(t => (t.Id, $"Tracker {Quote(t.Name)}", false)))
+            .Concat(snapshot.Trackers.SelectMany(t => t.Entities.Select(e => (e.Id,
+                $"Entity {Quote(e.SourceName)} in Tracker {Quote(t.Name)}", MergedPlaceholders.IsPlaceholder(e)))));
     }
 
     private async Task<ProjectSyncLink> CompleteMergeAsync(ProjectSyncLink link, CancellationToken token)

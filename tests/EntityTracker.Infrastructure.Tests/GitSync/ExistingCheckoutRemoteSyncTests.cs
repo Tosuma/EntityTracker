@@ -209,6 +209,117 @@ public sealed class ExistingCheckoutRemoteSyncTests
                 "rev-parse", "refs/heads/main"));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CheckoutAheadOfSqliteNeverDeletesWhatSqliteHasNotReceived(bool manualPull, bool localEdit)
+    {
+        // The checkout gets the new entity, but SQLite doesn't: the sync stops right after its
+        // fast-forward, or someone pulls by hand. Then the remote moves on again.
+        using GitWorkspace workspace = new();
+        Guid id = Guid.NewGuid();
+        string first = workspace.CreateRemoteCheckout("first", Snapshot(id, "Project"));
+        string second = workspace.Clone("second");
+        await using TestCatalog catalog = await TestCatalog.CreateAsync(workspace, "catalog");
+        RecordingApproval approval = new();
+        ProjectGitSyncService sync = catalog.Sync(second, approval: approval);
+        await sync.ImportAsync(second);
+        ProjectId projectId = new(id);
+        ProjectSnapshot withInvoices = WithInvoices(Snapshot(id, "Project"));
+        workspace.Publish(first, withInvoices);
+        if (manualPull)
+            workspace.Git(second, "pull", "--ff-only");
+        else
+            await Assert.ThrowsAsync<OperationCanceledException>(() => catalog.Sync(second,
+                transport: new MergeBaseTransport(stopAfterFastForward: true)).SyncNowAsync(projectId));
+        Assert.Equal(workspace.Git(first, "rev-parse", "HEAD"), workspace.Git(second, "rev-parse", "HEAD"));
+        if (localEdit)
+        {
+            ProjectSnapshotRead read = await catalog.Snapshots.ReadAsync(projectId);
+            await catalog.Snapshots.ApplyAsync(WithOrders(read.Snapshot!, e => e with { Notes = "Local note" }),
+                read.Revision);
+        }
+        workspace.Publish(first, WithOrders(withInvoices, e => e with { GroupName = "Remote team" }));
+
+        Assert.Equal("Current", (await sync.SyncNowAsync(projectId)).SyncStatus);
+
+        Assert.Empty(approval.Calls);
+        foreach (ProjectSnapshot result in new[]
+                 { (await catalog.Snapshots.ReadAsync(projectId)).Snapshot!, workspace.ReadRemote() })
+        {
+            SnapshotTracker delivery = result.Trackers.Single(t => t.Name == "Delivery");
+            Assert.Contains(delivery.Entities, e => e.SourceName == "Invoices");
+            SnapshotEntity orders = delivery.Entities.Single(e => e.SourceName == "Orders");
+            Assert.Equal("Remote team", orders.GroupName);
+            Assert.Equal(localEdit ? "Local note" : "Keep notes", orders.Notes);
+        }
+    }
+
+    [Fact]
+    public async Task DeletionOfASyncedTrackerIsStillApprovedAndPublishedWhenTheCheckoutIsAhead()
+    {
+        using GitWorkspace workspace = new();
+        Guid id = Guid.NewGuid();
+        string first = workspace.CreateRemoteCheckout("first", Snapshot(id, "Project"));
+        string second = workspace.Clone("second");
+        await using TestCatalog catalog = await TestCatalog.CreateAsync(workspace, "catalog");
+        RecordingApproval approval = new();
+        ProjectGitSyncService sync = catalog.Sync(second, approval: approval);
+        await sync.ImportAsync(second);
+        ProjectId projectId = new(id);
+        ProjectSnapshotRead read = await catalog.Snapshots.ReadAsync(projectId);
+        await catalog.Snapshots.ApplyAsync(read.Snapshot! with
+        {
+            Trackers = read.Snapshot.Trackers.Where(t => t.Name != "Archive").ToArray()
+        }, read.Revision);
+        ProjectSnapshot withInvoices = WithInvoices(Snapshot(id, "Project"));
+        workspace.Publish(first, withInvoices);
+        workspace.Git(second, "pull", "--ff-only");
+        workspace.Publish(first, WithOrders(withInvoices, e => e with { GroupName = "Remote team" }));
+
+        Assert.Equal("Current", (await sync.SyncNowAsync(projectId)).SyncStatus);
+
+        Assert.StartsWith("Tracker “Archive”", Assert.Single(Assert.Single(approval.Calls)), StringComparison.Ordinal);
+        SnapshotTracker delivery = Assert.Single(workspace.ReadRemote().Trackers);
+        Assert.Contains(delivery.Entities, e => e.SourceName == "Invoices");
+    }
+
+    [Fact]
+    public async Task DeletionOfSomethingNeverSyncedStopsBeforeApprovalAndChangesNothing()
+    {
+        using GitWorkspace workspace = new();
+        Guid id = Guid.NewGuid();
+        string first = workspace.CreateRemoteCheckout("first", Snapshot(id, "Project"));
+        string second = workspace.Clone("second");
+        await using TestCatalog catalog = await TestCatalog.CreateAsync(workspace, "catalog");
+        await catalog.Sync(second).ImportAsync(second);
+        ProjectId projectId = new(id);
+        ProjectSnapshot withInvoices = WithInvoices(Snapshot(id, "Project"));
+        workspace.Publish(first, withInvoices);
+        workspace.Git(second, "pull", "--ff-only");
+        string checkoutHead = workspace.Git(second, "rev-parse", "HEAD");
+        workspace.Publish(first, WithOrders(withInvoices, e => e with { GroupName = "Remote team" }));
+        string remoteHead = workspace.Git(first, "rev-parse", "HEAD");
+        ProjectSnapshotRead before = await catalog.Snapshots.ReadAsync(projectId);
+        RecordingApproval approval = new();
+
+        // A wrong merge base makes the new entity look locally deleted.
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            catalog.Sync(second, transport: new MergeBaseTransport(mergeBase: checkoutHead), approval: approval)
+                .SyncNowAsync(projectId));
+
+        Assert.Contains("Entity “Invoices” in Tracker “Delivery”", error.Message, StringComparison.Ordinal);
+        Assert.Empty(approval.Calls);
+        ProjectSnapshotRead after = await catalog.Snapshots.ReadAsync(projectId);
+        Assert.Equal(before.Revision, after.Revision);
+        Assert.Equal(checkoutHead, workspace.Git(second, "rev-parse", "HEAD"));
+        Assert.Empty(workspace.Git(second, "status", "--porcelain"));
+        Assert.Equal(remoteHead, workspace.Git(workspace.Root, "--git-dir",
+            Path.Combine(workspace.Root, "remote.git"), "rev-parse", "refs/heads/main"));
+    }
+
     [Fact]
     public async Task DivergentReadmeIsRejectedBeforeSqliteMerge()
     {
@@ -1290,6 +1401,27 @@ public sealed class ExistingCheckoutRemoteSyncTests
              new SnapshotDeveloper(Derive(id, 15), id, "Grace", "", false)]);
     }
 
+    private static ProjectSnapshot WithInvoices(ProjectSnapshot snapshot) => snapshot with
+    {
+        Trackers = snapshot.Trackers.Select(t => t.Name != "Delivery" ? t : t with
+        {
+            Entities = [.. t.Entities, t.Entities.Single(e => e.SourceName == "Orders") with
+            {
+                Id = Derive(snapshot.Project.Id, 20), SourceName = "Invoices", DevelopmentStatus = "NotStarted",
+                Dependencies = [], ResponsibilityPeriods = []
+            }]
+        }).ToArray()
+    };
+
+    private static ProjectSnapshot WithOrders(ProjectSnapshot snapshot, Func<SnapshotEntity, SnapshotEntity> edit) =>
+        snapshot with
+        {
+            Trackers = snapshot.Trackers.Select(t => t with
+            {
+                Entities = t.Entities.Select(e => e.SourceName == "Orders" ? edit(e) : e).ToArray()
+            }).ToArray()
+        };
+
     private static Guid Derive(Guid id, byte salt)
     {
         byte[] bytes = id.ToByteArray();
@@ -1531,6 +1663,40 @@ public sealed class ExistingCheckoutRemoteSyncTests
             throw new InvalidOperationException("Simulated checkout update failure.");
     }
 
+    /// <summary>Stops after the fast-forward, as a sync at its time limit does, or names a wrong merge base.</summary>
+    private sealed class MergeBaseTransport(bool stopAfterFastForward = false, string? mergeBase = null) : ILocalGitTransport
+    {
+        private readonly SystemGitTransport _inner = new();
+        public Task<IAsyncDisposable> LockAsync(string path, CancellationToken cancellationToken = default) =>
+            _inner.LockAsync(path, cancellationToken);
+        public Task<GitWorkingTreeState> InspectAsync(string path, CancellationToken cancellationToken = default) =>
+            _inner.InspectAsync(path, cancellationToken);
+        public Task<string> CommitSnapshotAsync(string path, IReadOnlyDictionary<string, byte[]> oldFiles,
+            ProjectSnapshotPackage package, CancellationToken cancellationToken = default) =>
+            _inner.CommitSnapshotAsync(path, oldFiles, package, cancellationToken);
+        public Task<GitRemoteState> FetchAsync(string path, CancellationToken cancellationToken = default) =>
+            _inner.FetchAsync(path, cancellationToken);
+        public Task<bool> IsAncestorAsync(string path, string ancestor, string descendant,
+            CancellationToken cancellationToken = default) =>
+            _inner.IsAncestorAsync(path, ancestor, descendant, cancellationToken);
+        public async Task FastForwardAsync(string path, string expectedHead, string remoteHead,
+            CancellationToken cancellationToken = default)
+        {
+            await _inner.FastForwardAsync(path, expectedHead, remoteHead, cancellationToken);
+            if (stopAfterFastForward) throw new OperationCanceledException();
+        }
+        public Task<string?> MergeBaseAsync(string path, string localHead, string remoteHead,
+            CancellationToken cancellationToken = default) => mergeBase is not null
+            ? Task.FromResult<string?>(mergeBase)
+            : _inner.MergeBaseAsync(path, localHead, remoteHead, cancellationToken);
+        public Task<IReadOnlyDictionary<string, byte[]>> ReadSnapshotAtCommitAsync(
+            string path, string commit, CancellationToken cancellationToken = default) =>
+            _inner.ReadSnapshotAtCommitAsync(path, commit, cancellationToken);
+        public Task ValidateMergeScopeAsync(string path, string localHead, string remoteHead,
+            CancellationToken cancellationToken = default) =>
+            _inner.ValidateMergeScopeAsync(path, localHead, remoteHead, cancellationToken);
+    }
+
     private sealed class RecordingProgress(List<ProjectSyncPhase> phases) : IProgress<ProjectSyncPhase>
     {
         public void Report(ProjectSyncPhase value) => phases.Add(value);
@@ -1588,6 +1754,24 @@ public sealed class ExistingCheckoutRemoteSyncTests
             }
             Git(checkout, "add", "README.md", ".entitytracker");
             Git(checkout, "commit", "-m", "Initial snapshot");
+        }
+
+        /// <summary>Commits the snapshot in this checkout and pushes it, as another person's sync would.</summary>
+        public void Publish(string checkout, ProjectSnapshot snapshot)
+        {
+            foreach ((string relative, byte[] bytes) in new ProjectSnapshotJsonCodec().Encode(snapshot).Files)
+                File.WriteAllBytes(Path.Combine(checkout, relative.Replace('/', Path.DirectorySeparatorChar)), bytes);
+            Git(checkout, "add", ".entitytracker");
+            Git(checkout, "commit", "-m", "Update EntityTracker project snapshot");
+            Git(checkout, "push", "origin", "main");
+        }
+
+        public ProjectSnapshot ReadRemote()
+        {
+            string reader = Clone("reader-" + Guid.NewGuid().ToString("N"));
+            return new ProjectSnapshotJsonCodec().Decode(Directory
+                .EnumerateFiles(Path.Combine(reader, ".entitytracker"), "*", SearchOption.AllDirectories)
+                .ToDictionary(path => Path.GetRelativePath(reader, path).Replace('\\', '/'), File.ReadAllBytes));
         }
 
         public string Git(string workingDirectory, params string[] args)
