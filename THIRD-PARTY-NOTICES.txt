@@ -9,19 +9,32 @@ licenses directory. The build also places the upstream .NET and
 SkiaSharp/HarfBuzzSharp third-party notice files in that directory so their
 component-specific notices are retained verbatim.
 
-CsvHelper is offered under "MS-PL OR Apache-2.0". EntityTracker elects to use
-and redistribute CsvHelper under the Apache License, Version 2.0 option.
-
 This file is informational and does not replace or modify any license terms.
 
 
 RUNTIME COMPONENT INVENTORY
 ===========================
 
-CsvHelper 33.1.0
-Copyright (c) 2009-2024 Josh Close
-License: Apache-2.0 (selected from MS-PL OR Apache-2.0)
-Source: https://github.com/JoshClose/CsvHelper
+ClosedXML 0.105.1
+Copyright (c) 2016 ClosedXML
+License: MIT
+Source: https://github.com/ClosedXML/ClosedXML
+
+ClosedXML.Parser 2.0.0
+Copyright (c) 2023, Jan Havlíček
+License: MIT
+Source: https://github.com/ClosedXML/ClosedXML.Parser
+
+DocumentFormat.OpenXml 3.1.1
+DocumentFormat.OpenXml.Framework 3.1.1
+Copyright (c) .NET Foundation and Contributors
+License: MIT
+Source: https://github.com/dotnet/Open-XML-SDK
+
+ExcelNumberFormat 1.1.0
+Copyright (c) 2017 andersnm
+License: MIT
+Source: https://github.com/andersnm/ExcelNumberFormat
 
 LiveChartsCore 2.0.5
 LiveChartsCore.SkiaSharpView 2.0.5
@@ -30,26 +43,26 @@ Copyright (c) 2021 Alberto Rodriguez Orozco
 License: MIT
 Source: https://github.com/beto-rodriguez/LiveCharts2
 
-Microsoft.Data.Sqlite 10.0.11
-Microsoft.Data.Sqlite.Core 10.0.11
+Microsoft.Data.Sqlite 10.0.16
+Microsoft.Data.Sqlite.Core 10.0.16
 Copyright (c) .NET Foundation and Contributors
 License: MIT
 Source: https://github.com/dotnet/efcore
 
-Microsoft.Extensions.DependencyInjection 10.0.0
-Microsoft.Extensions.DependencyInjection.Abstractions 10.0.0
-Microsoft.Extensions.Logging 10.0.0
-Microsoft.Extensions.Logging.Abstractions 10.0.0
-Microsoft.Extensions.Options 10.0.0
-Microsoft.Extensions.Primitives 10.0.0
+Microsoft.Extensions.DependencyInjection 10.0.16
+Microsoft.Extensions.DependencyInjection.Abstractions 10.0.16
+Microsoft.Extensions.Logging 10.0.16
+Microsoft.Extensions.Logging.Abstractions 10.0.16
+Microsoft.Extensions.Options 10.0.16
+Microsoft.Extensions.Primitives 10.0.16
 Copyright (c) .NET Foundation and Contributors
 License: MIT
 Source: https://github.com/dotnet/runtime
 
-SQLitePCLRaw.bundle_e_sqlite3 2.1.12
-SQLitePCLRaw.core 2.1.12
-SQLitePCLRaw.lib.e_sqlite3 2.1.12
-SQLitePCLRaw.provider.e_sqlite3 2.1.12
+SQLitePCLRaw.bundle_e_sqlite3 2.1.14
+SQLitePCLRaw.core 2.1.14
+SQLitePCLRaw.lib.e_sqlite3 2.1.14
+SQLitePCLRaw.provider.e_sqlite3 2.1.14
 Copyright 2014-2024 SourceGear, LLC
 License: Apache-2.0
 Source: https://github.com/ericsink/SQLitePCL.raw
@@ -99,6 +112,16 @@ Copyright (c) 2019 varon
 License: MIT
 Source: https://github.com/opentk/GLWpfControl
 
+RBush.Signed 4.0.0
+Copyright (c) 2017 viceroypenguin
+License: MIT
+Source: https://github.com/viceroypenguin/RBush
+
+SixLabors.Fonts 1.0.0
+Copyright (c) Six Labors
+License: Apache-2.0 (the license this version was published under)
+Source: https://github.com/SixLabors/Fonts
+
 SkiaSharp 3.119.0
 SkiaSharp.HarfBuzz 3.119.0
 SkiaSharp.NativeAssets.Win32 3.119.0
@@ -117,7 +140,7 @@ Copyright (c) 2020 Microsoft Corporation
 License: MIT
 Source: https://github.com/microsoft/fluentui-system-icons
 
-.NET 10.0.11 runtime and Windows Desktop runtime
+.NET 10.0.16 runtime and Windows Desktop runtime
 Copyright (c) .NET Foundation and Contributors
 License: See licenses/DotNet-LICENSE.txt and
          licenses/DotNet-THIRD-PARTY-NOTICES.txt
