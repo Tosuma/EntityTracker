@@ -77,8 +77,10 @@ git switch -c <issue#>-<short-slug>        # e.g. 113-agent-workflow-skills
    - the tests added and the verification results;
    - a note on the screenshots;
    - when the change fixes a security problem (a .NET or package update with security fixes counts)
-     or a bug that can lose or corrupt data or break Project sync, a line saying it should ship as a
-     **required** release, and why (`docs/DEVELOPMENT.md`, "Is the release required?");
+     or a bug that can lose or corrupt data or break Project sync, a **recommendation** that its later
+     release be marked required, and why (`docs/DEVELOPMENT.md`, "Is the release required?"). This is
+     only a note for whoever releases: it is not permission to merge, tag, release or mark anything,
+     and this skill still stops at a green pull request (section 7);
    - `Closes #<issue>`;
    - the session's pull-request attribution line.
 
