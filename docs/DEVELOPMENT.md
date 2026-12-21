@@ -111,9 +111,40 @@ updating, and without doing anything by hand?**
   working alongside, including with data they simply ignore. The sync format version does not change.
 - **Patch** (`1.10.1`): nothing new. Fixes, wording, colours, layout and performance.
 
-The app enforces this: only a newer major release is required and pauses Project sync until it is
+The app enforces this: a newer major release is required and pauses Project sync until it is
 installed. A newer minor or patch release is offered with a notification, a dot on Settings and
-**Update** in Settings › About.
+**Update** in Settings › About, unless it is marked required.
+
+### Is the release required?
+
+The version number says whether a release is compatible; **required** says whether everyone must
+install it. Decide it separately, after the bump. Mark a minor or patch release required when it:
+
+- fixes a security problem, including a .NET or package update that carries security fixes (the app
+  ships its own .NET runtime, so those reach people only through a release);
+- fixes a bug that can lose or corrupt data, or break Project sync for colleagues.
+
+A major release is always required, without a mark. Everything else is only offered.
+
+A required release behaves exactly like a major one: the workspace asks people to close and update,
+and Project sync pauses until they do. The update installs the newest release. Start the release
+message with why the release is required, because people read it on the required-update screen.
+
+A release is marked by a lightweight tag `app-required-vX.Y.Z` on the same commit as `app-vX.Y.Z`.
+Mark it when releasing with `-Required` (see [Publish the release](#publish-the-release)). To mark a
+release that is already published, for a problem found after it shipped:
+
+```powershell
+.\scripts\Set-AppReleaseRequired.ps1 -Tag app-v1.10.1
+```
+
+It checks that the release exists on `origin` and isn't marked yet, then pushes only the marker; it
+never moves a tag. Usually it's better to publish the fix as a new release with `-Required`, because
+installed apps then update straight to the fix. Marking a release required forces every installed app
+below it to update, so do it only when the rule above applies.
+
+Apps released before required releases existed ignore the markers: for them, a required minor or
+patch release is only offered.
 
 The local database (`SqliteDatabase.CurrentSchemaVersion`) and settings (`EntityTrackerSettings.CurrentVersion`)
 are upgraded on each machine when the new version starts and force no one else to update, so a change
@@ -134,6 +165,9 @@ release); they stay as they are.
    git pull --ff-only
    .\scripts\New-AppRelease.ps1 -Bump Minor -Message "Release message" -MainCiPassed
    ```
+
+   Add `-Required` when the release is required (see [Is the release
+   required?](#is-the-release-required)): the script then also pushes the `app-required-vX.Y.Z` marker.
 
    `-MainCiPassed` confirms that both jobs passed on the **main push** run on GitHub. The script
    requires a clean local `main` matching `origin/main`. It reads the latest release tag from
@@ -599,7 +633,9 @@ session. The About page says when an override is active, and so does the start l
 Trace, set by ENTITYTRACKER_LOG_LEVEL").
 
 **Update checks:** a check logs what it decided (installed and newest version, and whether an update
-is required, offered or not needed) whenever that changes, and a failed check logs Git's message.
+is required, offered or not needed) whenever that changes, and a failed check logs Git's message. A
+required update says why: a newer major version, or which release is marked required. Required
+markers without their release are named as ignored.
 Detailed logging adds each check's Git command with its exit code and time. Closing and updating log
 whether they synced first, and an update logs where it was started from.
 

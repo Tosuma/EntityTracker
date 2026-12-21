@@ -9,9 +9,9 @@ using Microsoft.Extensions.Logging;
 namespace EntityTracker.Wpf.Services;
 
 /// <summary>
-/// Where the installed app stands against the approved releases. Only a newer major release is
-/// <see cref="Required"/> and pauses Project sync; a newer minor or patch release is
-/// <see cref="Available"/> and only offered.
+/// Where the installed app stands against the approved releases. A newer major release, or a newer
+/// release marked required (an <c>app-required-vX.Y.Z</c> tag), is <see cref="Required"/> and pauses
+/// Project sync; any other newer release is <see cref="Available"/> and only offered.
 /// </summary>
 public enum AppUpdateState { Development, Checking, Current, Available, Offline, Required }
 
@@ -45,9 +45,9 @@ public readonly record struct AppReleaseVersion(int Major, int Minor, int Patch)
 }
 
 /// <summary>
-/// Checks approved app tags using the user's existing source checkout. A newer major release must be
-/// installed before Project sync continues (docs/DEVELOPMENT.md: a major release forces an update); a
-/// newer minor or patch release is offered.
+/// Checks approved app tags using the user's existing source checkout. A newer major release, or a newer
+/// release marked required, must be installed before Project sync continues (docs/DEVELOPMENT.md: "Is the
+/// release required?"); any other newer release is offered. The update always installs the newest release.
 /// </summary>
 public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
 {
@@ -99,9 +99,7 @@ public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
             binaryVersion.Build != _installedVersion.Patch)
             throw new InvalidDataException("The installed app version does not match its manifest.");
         _state = AppUpdateState.Checking;
-        if (File.Exists(_requiredPath) &&
-            AppReleaseVersion.TryParse(File.ReadAllText(_requiredPath).Trim(), out var required) &&
-            required.Major > _installedVersion.Major)
+        if (ReadRememberedRequirement(_requiredPath, _installedVersion) is { } required)
         {
             _requiredTag = required.ToString();
             _state = AppUpdateState.Required;
@@ -122,13 +120,32 @@ public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
         if (!AppReleaseVersion.TryParse(install.Version, out _installedVersion))
             throw new InvalidDataException("Invalid test app release version.");
         _state = AppUpdateState.Checking;
-        if (File.Exists(_requiredPath) &&
-            AppReleaseVersion.TryParse(File.ReadAllText(_requiredPath).Trim(), out var required) &&
-            required.Major > _installedVersion.Major)
+        if (ReadRememberedRequirement(_requiredPath, _installedVersion) is { } required)
         {
             _requiredTag = required.ToString();
             _state = AppUpdateState.Required;
         }
+    }
+
+    /// <summary>Marks a required release: <c>app-required-vX.Y.Z</c> beside the release tag <c>app-vX.Y.Z</c>.</summary>
+    internal const string RequiredMarkerPrefix = "app-required-v";
+
+    /// <summary>
+    /// The update a previous check found required and wrote down, so it still blocks after a restart while
+    /// offline. The first line is the release to install; a second line <c>marked app-vX.Y.Z</c> says a
+    /// release newer than this one is marked required. Without that line only a newer major release counts:
+    /// versions before #129 wrote every newer release down.
+    /// </summary>
+    internal static AppReleaseVersion? ReadRememberedRequirement(string path, AppReleaseVersion installed)
+    {
+        if (!File.Exists(path)) return null;
+        string[] lines = File.ReadAllLines(path);
+        if (lines.Length == 0 || !AppReleaseVersion.TryParse(lines[0].Trim(), out AppReleaseVersion target)) return null;
+        if (target.Major > installed.Major) return target;
+        bool marked = lines.Length > 1 && lines[1].Trim() is var line && line.StartsWith("marked ", StringComparison.Ordinal) &&
+                      AppReleaseVersion.TryParse(line["marked ".Length..].Trim(), out AppReleaseVersion release) &&
+                      release.CompareTo(installed) > 0;
+        return marked && target.CompareTo(installed) > 0 ? target : null;
     }
 
     public event EventHandler? StateChanged;
@@ -282,7 +299,7 @@ public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
                 else
                 {
                     (int exitCode, byte[] result, string gitError) = await RunGitAsync(
-                        ["ls-remote", "--refs", "--tags", "origin", "app-v*"], timeout.Token);
+                        ["ls-remote", "--refs", "--tags", "origin", "app-v*", RequiredMarkerPrefix + "*"], timeout.Token);
                     if (exitCode != 0)
                     {
                         Logger.LogWarning("Git ls-remote in {SourcePath} failed with exit code {ExitCode}: {GitError}",
@@ -294,16 +311,23 @@ public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
                 }
                 AppReleaseVersion? newest = FindLatest(output);
                 if (newest is null) throw new InvalidDataException("No approved app release was found.");
-                if (DescribeDecision(_installedVersion, newest.Value) is var decision && decision != _loggedDecision)
+                IReadOnlyList<AppReleaseVersion> releases = FindReleases(output);
+                IReadOnlyList<AppReleaseVersion> markers = FindRequiredMarkers(output);
+                IReadOnlyList<AppReleaseVersion> unreleased = markers.Where(marker => !releases.Contains(marker)).ToList();
+                AppReleaseVersion? marked = FindMarkedRequired(_installedVersion, output);
+                if (DescribeDecision(_installedVersion, newest.Value, marked, unreleased) is var decision &&
+                    decision != _loggedDecision)
                 {
                     _loggedDecision = decision;
                     Logger.LogInformation("Update check: {Decision}", decision);
                 }
-                if (newest is { } release && release.Major > _installedVersion.Major)
+                if (newest is { } release && (release.Major > _installedVersion.Major || marked is not null))
                 {
                     Volatile.Write(ref _requiredTag, release.ToString());
                     ChangeState(AppUpdateState.Required);
-                    File.WriteAllText(_requiredPath, release.ToString());
+                    File.WriteAllText(_requiredPath, marked is { } markedRelease
+                        ? $"{release}\nmarked {markedRelease}"
+                        : release.ToString());
                 }
                 else
                 {
@@ -412,25 +436,62 @@ public sealed class AppUpdateService : IProjectSyncVersionGate, IDisposable
 
     /// <summary>
     /// What a release check decided, for the log: "installed app-v3.7.0, newest app-v3.8.0; an update is
-    /// offered (a newer minor or patch version)".
+    /// offered (a newer minor or patch version)". <paramref name="marked"/> is the newest release above the
+    /// installed one that is marked required; <paramref name="unreleased"/> are markers without their release,
+    /// which are ignored.
     /// </summary>
-    internal static string DescribeDecision(AppReleaseVersion installed, AppReleaseVersion newest) =>
+    internal static string DescribeDecision(AppReleaseVersion installed, AppReleaseVersion newest,
+        AppReleaseVersion? marked = null, IReadOnlyCollection<AppReleaseVersion>? unreleased = null) =>
         $"installed {installed}, newest {newest}; " + (
             newest.Major > installed.Major ? "an update is required (a newer major version), so Project sync pauses until it is installed" :
+            marked is { } release ? $"an update is required ({release} is marked required), so Project sync pauses until it is installed" :
             newest.CompareTo(installed) > 0 ? "an update is offered (a newer minor or patch version)" :
-            "up to date");
+            "up to date") +
+        (unreleased is { Count: > 0 }
+            ? "; ignored " + string.Join(", ", unreleased.Select(Marker)) + " without " +
+              (unreleased.Count == 1 ? "its release" : "their releases")
+            : "");
 
-    public static AppReleaseVersion? FindLatest(string lsRemoteOutput)
+    private static string Marker(AppReleaseVersion version) =>
+        $"{RequiredMarkerPrefix}{version.Major}.{version.Minor}.{version.Patch}";
+
+    public static AppReleaseVersion? FindLatest(string lsRemoteOutput) =>
+        FindReleases(lsRemoteOutput) is { Count: > 0 } releases ? releases.Max() : null;
+
+    /// <summary>The release tags (<c>app-vX.Y.Z</c>) in <c>git ls-remote</c> output.</summary>
+    internal static IReadOnlyList<AppReleaseVersion> FindReleases(string lsRemoteOutput) =>
+        TagNames(lsRemoteOutput)
+            .Select(tag => AppReleaseVersion.TryParse(tag, out var version) ? version : (AppReleaseVersion?)null)
+            .OfType<AppReleaseVersion>().ToList();
+
+    /// <summary>The releases marked required (<c>app-required-vX.Y.Z</c>) in <c>git ls-remote</c> output.</summary>
+    internal static IReadOnlyList<AppReleaseVersion> FindRequiredMarkers(string lsRemoteOutput) =>
+        TagNames(lsRemoteOutput)
+            .Where(tag => tag.StartsWith(RequiredMarkerPrefix, StringComparison.Ordinal))
+            .Select(tag => AppReleaseVersion.TryParse("app-v" + tag[RequiredMarkerPrefix.Length..], out var version)
+                ? version : (AppReleaseVersion?)null)
+            .OfType<AppReleaseVersion>().ToList();
+
+    /// <summary>
+    /// The newest release above <paramref name="installed"/> that is marked required and released; null when
+    /// none is. A marker whose release tag doesn't exist is ignored.
+    /// </summary>
+    internal static AppReleaseVersion? FindMarkedRequired(AppReleaseVersion installed, string lsRemoteOutput)
     {
-        AppReleaseVersion? latest = null;
+        IReadOnlyList<AppReleaseVersion> releases = FindReleases(lsRemoteOutput);
+        List<AppReleaseVersion> marked = FindRequiredMarkers(lsRemoteOutput)
+            .Where(marker => marker.CompareTo(installed) > 0 && releases.Contains(marker)).ToList();
+        return marked.Count > 0 ? marked.Max() : null;
+    }
+
+    private static IEnumerable<string> TagNames(string lsRemoteOutput)
+    {
         foreach (string line in lsRemoteOutput.Split('\n'))
         {
             string[] parts = line.Trim().Split('\t');
-            if (parts.Length != 2 || !parts[1].StartsWith("refs/tags/", StringComparison.Ordinal)) continue;
-            if (AppReleaseVersion.TryParse(parts[1]["refs/tags/".Length..], out var version) &&
-                (latest is null || version.CompareTo(latest.Value) > 0)) latest = version;
+            if (parts.Length == 2 && parts[1].StartsWith("refs/tags/", StringComparison.Ordinal))
+                yield return parts[1]["refs/tags/".Length..];
         }
-        return latest;
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $releaseScript = Join-Path $PSScriptRoot 'New-AppRelease.ps1'
+$requiredScript = Join-Path $PSScriptRoot 'Set-AppReleaseRequired.ps1'
 $tempParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
 $testRoot = Join-Path $tempParent ('EntityTracker-release-tests-' + [guid]::NewGuid().ToString('N'))
 
@@ -29,6 +30,7 @@ function New-Fixture {
     Invoke-FixtureGit $checkout @('config', 'user.email', 'release-test@example.invalid') | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $checkout 'scripts') | Out-Null
     Copy-Item -LiteralPath $releaseScript -Destination (Join-Path $checkout 'scripts\New-AppRelease.ps1')
+    Copy-Item -LiteralPath $requiredScript -Destination (Join-Path $checkout 'scripts\Set-AppReleaseRequired.ps1')
     Set-Content -LiteralPath (Join-Path $checkout 'README.md') -Value 'Fixture'
     Invoke-FixtureGit $checkout @('add', '.') | Out-Null
     Invoke-FixtureGit $checkout @('commit', '-m', 'Initial fixture') | Out-Null
@@ -58,8 +60,27 @@ function Assert-Fails {
 }
 
 function Invoke-Release {
-    param([string]$Checkout, [string]$Bump, [string]$Message)
-    & (Join-Path $Checkout 'scripts\New-AppRelease.ps1') -Bump $Bump -Message $Message -MainCiPassed
+    param([string]$Checkout, [string]$Bump, [string]$Message, [switch]$Required)
+    & (Join-Path $Checkout 'scripts\New-AppRelease.ps1') -Bump $Bump -Message $Message -MainCiPassed -Required:$Required
+}
+
+function Assert-Marker {
+    param([string]$Checkout, [string]$Tag)
+    $marker = 'app-required-v' + $Tag.Substring('app-v'.Length)
+    $releaseCommit = Invoke-FixtureGit $Checkout @('rev-parse', "refs/tags/$Tag^{commit}")
+    $markerCommit = Invoke-FixtureGit $Checkout @('rev-parse', "refs/tags/$marker^{commit}")
+    Assert-Equal $releaseCommit $markerCommit "$marker target"
+    $markerType = Invoke-FixtureGit $Checkout @('cat-file', '-t', "refs/tags/$marker")
+    Assert-Equal 'commit' $markerType "$marker is lightweight"
+    $remoteRef = Invoke-FixtureGit $Checkout @('ls-remote', '--refs', '--tags', 'origin', "refs/tags/$marker")
+    if (-not $remoteRef) { throw "$marker was not pushed to origin." }
+}
+
+function Assert-NoMarker {
+    param([string]$Checkout, [string]$Tag)
+    $marker = 'app-required-v' + $Tag.Substring('app-v'.Length)
+    $remoteRef = Invoke-FixtureGit $Checkout @('ls-remote', '--refs', '--tags', 'origin', "refs/tags/$marker")
+    Assert-Equal $null $remoteRef "$marker on origin"
 }
 
 function Assert-Tag {
@@ -89,10 +110,21 @@ try {
     Assert-Tag $checkout 'app-v1.1.0' 'Minor notes'
     Invoke-Release $checkout Major 'Major notes'
     Assert-Tag $checkout 'app-v2.0.0' 'Major notes'
+    Assert-NoMarker $checkout 'app-v2.0.0'
 
-    Invoke-FixtureGit $checkout @('tag', '-a', 'app-v2.0.1', '-m', 'Local only') | Out-Null
+    # A required release pushes its marker on the same commit; a later release can be marked afterwards.
+    Invoke-Release $checkout Patch 'Required patch' -Required
+    Assert-Tag $checkout 'app-v2.0.1' 'Required patch'
+    Assert-Marker $checkout 'app-v2.0.1'
+    $markScript = Join-Path $checkout 'scripts\Set-AppReleaseRequired.ps1'
+    & $markScript -Tag 'app-v1.1.0'
+    Assert-Marker $checkout 'app-v1.1.0'
+    Assert-Fails { & $markScript -Tag 'app-v1.1.0' } 'already marked required'
+    Assert-Fails { & $markScript -Tag 'app-v9.9.9' } 'not published'
+
+    Invoke-FixtureGit $checkout @('tag', '-a', 'app-v2.0.2', '-m', 'Local only') | Out-Null
     Assert-Fails { Invoke-Release $checkout Patch 'Duplicate' } 'already exists'
-    Invoke-FixtureGit $checkout @('tag', '-d', 'app-v2.0.1') | Out-Null
+    Invoke-FixtureGit $checkout @('tag', '-d', 'app-v2.0.2') | Out-Null
 
     Set-Content -LiteralPath (Join-Path $checkout 'untracked.txt') -Value 'Not committed'
     Assert-Fails { Invoke-Release $checkout Patch 'Dirty' } 'not clean'

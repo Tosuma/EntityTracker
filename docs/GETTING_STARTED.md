@@ -58,7 +58,8 @@ defaults).
 The app checks for new releases at startup, every 15 minutes, and before each Project Git sync.
 A new minor or patch release is offered: choose **Update** in its notification or in **Settings ›
 About** whenever it suits you; until then the Settings item shows a dot, and everything keeps
-working. A new major release is required: Project Git sync pauses until you update. Finish any open
+working. A new major release, or a release marked required (for example a security fix), is
+required: Project Git sync pauses until you update. Finish any open
 edit and choose **Close and update**. A terminal window
 shows the same five steps, reopens the app when complete, and closes itself after a few seconds. If
 the update fails, it stays open with the error: press **R** to retry or any other key to exit; the
