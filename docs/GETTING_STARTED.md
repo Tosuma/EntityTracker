@@ -17,7 +17,7 @@ To install and use EntityTracker:
 You don't need .NET to install or use EntityTracker: the installer fetches and builds the app inside
 Docker containers.
 
-To work on the code, you also need the [.NET SDK 10.0.400](https://dotnet.microsoft.com/download/dotnet/10.0)
+To work on the code, you also need the [.NET SDK 10.0.405](https://dotnet.microsoft.com/download/dotnet/10.0)
 (pinned by `global.json`). Verify your SDK version:
 
 ```powershell

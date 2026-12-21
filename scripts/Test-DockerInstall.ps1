@@ -53,7 +53,7 @@ switch ($args[0]) {
             }
             'fetch' {
                 if ($env:FAKE_DOCKER_FETCH_EXIT) { exit [int]$env:FAKE_DOCKER_FETCH_EXIT }
-                Write-Output '{ "sdk": { "version": "10.0.400" } }'
+                Write-Output '{ "sdk": { "version": "10.0.405" } }'
                 exit 0
             }
             'build' { [Console]::Error.WriteLine('Restoring packages'); exit [int]$env:FAKE_DOCKER_BUILD_EXIT }
@@ -163,7 +163,7 @@ try {
     $installed = Invoke-Install
     if ($installed.ExitCode -ne 0) { throw "The install failed: $($installed.Text)" }
     $volume = [regex]::Match(($installed.Calls -join "`n"), 'entitytracker-build-[0-9a-f]{32}').Value
-    $sdkImage = 'mcr.microsoft.com/dotnet/sdk:10.0.400'
+    $sdkImage = 'mcr.microsoft.com/dotnet/sdk:10.0.405'
     # The SSH origin is read anonymously over HTTPS, and the newest stable tag is chosen.
     Assert-Contains (Get-Run $installed 'tags') @("[$sdkImage]", '[ET_ORIGIN=https://github.com/Example/EntityTracker.git]')
     Assert-Contains (Get-Run $installed 'fetch') @("[$sdkImage]", "[-v] [${volume}:/work]",

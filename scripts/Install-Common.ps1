@@ -86,7 +86,7 @@ function Invoke-InstallSwap {
 # The image that fetches the release; the SDK images include git. The release's own SDK version
 # is only known after the fetch, so this is pinned here. Test-DockerInstall.ps1 keeps it equal to
 # global.json, so it is the image the build then uses and nothing extra is downloaded.
-$script:FetchSdkVersion = '10.0.400'
+$script:FetchSdkVersion = '10.0.405'
 $script:FetchImage = "mcr.microsoft.com/dotnet/sdk:$script:FetchSdkVersion"
 $script:NuGetVolume = 'entitytracker-nuget'
 $script:DockerHelp = 'EntityTracker installs with Docker. Start Docker Desktop or Rancher Desktop (with the ' +
