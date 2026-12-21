@@ -12,7 +12,11 @@ public sealed record TrackerPushOutcome(
     TrackedStateChangeSet ChangeSet,
     IReadOnlyList<TrackedEntity> ResultEntities,
     IReadOnlyList<EntityDependency> ResultDependencies,
-    TrackerSchemaLink Link);
+    TrackerSchemaLink Link)
+{
+    /// <summary>What each entity with offered dependency changes depends on in the Tracker and in the schema.</summary>
+    public IReadOnlyList<SchemaPushDependencyComparison> DependencyComparisons { get; init; } = [];
+}
 
 /// <summary>
 /// Compares a schema, a linked Tracker and the Tracker's baseline, entity by entity through the links by ID,
@@ -159,6 +163,7 @@ public static class SchemaPushPlanner
         private readonly HashSet<SchemaEntityId> _linkedByName = [];
         private readonly HashSet<EntityId> _created = [];
         private readonly List<SchemaPushChange> _changes = [];
+        private readonly List<SchemaPushDependencyComparison> _comparisons = [];
         private readonly List<TrackedEntity> _additions = [];
         private readonly List<TrackedEntity> _renames = [];
         private readonly List<TrackedEntity> _regrouped = [];
@@ -370,6 +375,7 @@ public static class SchemaPushPlanner
             HashSet<SchemaEntityId> was = _linked[schemaEntity.Id].Old.Dependencies.ToHashSet();
             entry.Dependencies.Clear();
             entry.Dependencies.UnionWith(was);
+            int offeredBefore = _changes.Count;
             foreach (SchemaEntityId dependency in now.Union(was).OrderBy(NameOf, StringComparer.OrdinalIgnoreCase))
             {
                 bool has = now.Contains(dependency);
@@ -404,12 +410,42 @@ public static class SchemaPushPlanner
                 Settle(entry, dependency, has);
             }
 
+            if (_changes.Count > offeredBefore)
+                _comparisons.Add(Compare(schemaEntity.Id, current, now, _changes.Skip(offeredBefore).ToArray()));
+
             static void Settle(BaselineEntry entry, SchemaEntityId dependency, bool has)
             {
                 if (has) entry.Dependencies.Add(dependency);
                 else entry.Dependencies.Remove(dependency);
             }
         }
+
+        /// <summary>
+        /// What an entity depends on in the Tracker and in the schema, marking the dependencies the push offers to
+        /// remove from the Tracker and to add from the schema.
+        /// </summary>
+        private SchemaPushDependencyComparison Compare(SchemaEntityId id, IReadOnlySet<EntityId> inTracker,
+            IReadOnlySet<SchemaEntityId> inSchema, IReadOnlyList<SchemaPushChange> offered)
+        {
+            HashSet<SchemaEntityId> added = offered.Where(static c => c.Kind == SchemaPushChangeKind.DependencyAdded)
+                .Select(static c => c.DependencyId!).ToHashSet();
+            HashSet<string> removed = offered.Where(static c => c.Kind == SchemaPushChangeKind.DependencyRemoved)
+                .Select(c => TrackerNameOf(c.DependencyId!)).ToHashSet(StringComparer.Ordinal);
+            return new SchemaPushDependencyComparison(id,
+                Sorted(inTracker.Where(_byId.ContainsKey)
+                    .Select(target => new SchemaImportDependencyName(_byId[target].SourceName,
+                        removed.Contains(_byId[target].SourceName)))),
+                Sorted(inSchema.Select(dependency => new SchemaImportDependencyName(NameOf(dependency),
+                    added.Contains(dependency)))));
+
+            static SchemaImportDependencyName[] Sorted(IEnumerable<SchemaImportDependencyName> names) =>
+                names.OrderBy(static name => name.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+
+        /// <summary>The name of the Tracker entity a schema entity stands for, as a dependency change names it.</summary>
+        private string TrackerNameOf(SchemaEntityId id) =>
+            (_targets.GetValueOrDefault(id) ?? (_linked.TryGetValue(id, out var old) ? old.Entity : null))?.SourceName ??
+            NameOf(id);
 
         /// <summary>What depended on a placeholder an entity was renamed onto depends on the entity.</summary>
         private void RedirectReplacedPlaceholders()
@@ -460,7 +496,10 @@ public static class SchemaPushPlanner
                         .Where(d => d != pair.Key && _baseline.ContainsKey(d))
                         .OrderBy(static d => d.Value).ToArray()))
                 .ToArray());
-            return new TrackerPushOutcome(_changes, changes, result, resultDependencies, link);
+            return new TrackerPushOutcome(_changes, changes, result, resultDependencies, link)
+            {
+                DependencyComparisons = _comparisons
+            };
         }
 
         /// <summary>Lists a change, and returns the choice made for it: null while it is undecided.</summary>

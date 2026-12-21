@@ -144,7 +144,20 @@ public sealed record TrackerPushPlan(
     bool HasBaselineUpdate)
 {
     public bool HasChanges => Changes.Count > 0;
+
+    /// <summary>What each entity with offered dependency changes depends on in the Tracker and in the schema.</summary>
+    public IReadOnlyList<SchemaPushDependencyComparison> DependencyComparisons { get; init; } = [];
 }
+
+/// <summary>
+/// An entity whose dependencies a push offers to change: what it depends on in the Tracker and in the schema,
+/// each sorted by name, so the two can be compared. A name is marked changed when the push offers to remove it
+/// (in the Tracker) or to add it (in the schema).
+/// </summary>
+public sealed record SchemaPushDependencyComparison(
+    SchemaEntityId SchemaEntityId,
+    IReadOnlyList<SchemaImportDependencyName> InTracker,
+    IReadOnlyList<SchemaImportDependencyName> InSchema);
 
 /// <summary>A push of a schema to every active Tracker linked to it, as reviewed before it is applied.</summary>
 public sealed class SchemaPushReview(

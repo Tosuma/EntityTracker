@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
+using EntityTracker.Application;
 using EntityTracker.Application.Schemas;
 using EntityTracker.Domain;
 using EntityTracker.Wpf.Commands;
@@ -11,9 +12,14 @@ using EntityTracker.Wpf.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using static EntityTracker.Application.EntityNameText;
+
 namespace EntityTracker.Wpf.ViewModels;
 
-/// <summary>One change in the push review, with its two choices as radio buttons; neither is preselected.</summary>
+/// <summary>
+/// One change in the push review, decided with Apply (take the schema's) or Skip (keep the tracker's); neither
+/// is preselected, and a change left undecided is offered again at a later push.
+/// </summary>
 public sealed class SchemaPushChangeItem : INotifyPropertyChanged
 {
     public SchemaPushChangeItem(SchemaPushChange change)
@@ -22,8 +28,9 @@ public sealed class SchemaPushChangeItem : INotifyPropertyChanged
         change.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(SchemaPushChange.Choice)) return;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseSchema)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(KeepTracker)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsApplied)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSkipped)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDecided)));
         };
     }
 
@@ -34,38 +41,111 @@ public sealed class SchemaPushChangeItem : INotifyPropertyChanged
     /// <summary>A unique group for this change's two radio buttons.</summary>
     public string ChoiceGroup { get; } = Guid.NewGuid().ToString("N");
 
-    public string Description => Change.Description;
+    public EntityNameText SentenceText => Change.DescriptionText;
+    public string Sentence => Change.Description;
     public bool IsConflict => Change.IsConflict;
 
     /// <summary>Marks a change the Tracker made too, so its own value is about to be replaced.</summary>
     public string ConflictNote => Change.IsConflict ? " This tracker changed it too." : string.Empty;
+
+    /// <summary>What Apply does, such as "Use group Sales"; shown as the Apply choice's tooltip.</summary>
     public string UseSchemaLabel => Change.UseSchemaLabel;
+
+    /// <summary>What Skip does, such as "Keep group Billing"; shown as the Skip choice's tooltip.</summary>
     public string KeepTrackerLabel => Change.KeepTrackerLabel;
 
-    public bool UseSchema
+    public string ApplyAutomationName => $"Apply: {Sentence} {UseSchemaLabel}";
+    public string SkipAutomationName => $"Skip: {Sentence} {KeepTrackerLabel}";
+
+    public bool IsApplied
     {
         get => Change.Choice == SchemaPushChoice.Schema;
         set { if (value) Change.Choice = SchemaPushChoice.Schema; }
     }
 
-    public bool KeepTracker
+    public bool IsSkipped
     {
         get => Change.Choice == SchemaPushChoice.Tracker;
         set { if (value) Change.Choice = SchemaPushChoice.Tracker; }
     }
+
+    public bool IsDecided => Change.Choice is not null;
 }
 
-/// <summary>What a push offers one Tracker, with choices for all its changes at once.</summary>
-public sealed class SchemaPushTrackerItem : INotifyPropertyChanged
+/// <summary>
+/// The changes of one entity in a tracker's part of the push review: a card with a title and a line per change.
+/// A card of changed dependencies also shows what the entity depends on in the tracker and in the schema.
+/// </summary>
+public sealed record SchemaPushCard(
+    string Title,
+    IReadOnlyList<SchemaPushChangeItem> Changes,
+    SchemaPushDependencyComparison? Comparison = null)
 {
-    public SchemaPushTrackerItem(string trackerName, IReadOnlyList<SchemaPushChangeItem> changes)
+    public bool HasComparison => Comparison is not null;
+
+    public EntityNameText? InTrackerText =>
+        Comparison is { } comparison ? List("In the tracker: ", comparison.InTracker, " (removed)") : null;
+
+    public EntityNameText? InSchemaText =>
+        Comparison is { } comparison ? List("In the schema: ", comparison.InSchema, " (added)") : null;
+
+    private static EntityNameText List(string label, IReadOnlyList<SchemaImportDependencyName> names, string changed)
+    {
+        if (names.Count == 0) return new(label, "Nothing");
+        List<EntityNameTextPart> parts = [label];
+        foreach (SchemaImportDependencyName name in names)
+        {
+            if (parts.Count > 1) parts.Add(", ");
+            parts.Add(Name(name.Name));
+            if (name.IsChanged) parts.Add(changed);
+        }
+
+        return new([.. parts]);
+    }
+}
+
+/// <summary>A section of a tracker's part of the push review, with Apply all and Skip all for its changes.</summary>
+public sealed class SchemaPushSection
+{
+    internal SchemaPushSection(string trackerName, string title, string description, IReadOnlyList<SchemaPushCard> cards)
     {
         TrackerName = trackerName;
-        Changes = changes;
-        UseSchemaForAllCommand = new RelayCommand(() => Choose(SchemaPushChoice.Schema), () => HasChanges);
-        KeepTrackerForAllCommand = new RelayCommand(() => Choose(SchemaPushChoice.Tracker), () => HasChanges);
-        DecideLaterCommand = new RelayCommand(() => Choose(null), () => HasChanges);
-        foreach (SchemaPushChangeItem change in changes)
+        Title = title;
+        Description = description;
+        Cards = cards;
+        ApplyAllCommand = new RelayCommand(() => SchemaPushViewModel.Choose(Changes, SchemaPushChoice.Schema));
+        SkipAllCommand = new RelayCommand(() => SchemaPushViewModel.Choose(Changes, SchemaPushChoice.Tracker));
+    }
+
+    public string TrackerName { get; }
+    public string Title { get; }
+    public string Description { get; }
+    public IReadOnlyList<SchemaPushCard> Cards { get; }
+    public IEnumerable<SchemaPushChangeItem> Changes => Cards.SelectMany(static card => card.Changes);
+    public ICommand ApplyAllCommand { get; }
+    public ICommand SkipAllCommand { get; }
+    public string ApplyAllAutomationName => $"Apply all: {Title} in {TrackerName}";
+    public string SkipAllAutomationName => $"Skip all: {Title} in {TrackerName}";
+}
+
+/// <summary>
+/// What a push offers one Tracker, in the import review's sections, with choices for all its changes at once.
+/// It can be folded; a tracker with changes starts open.
+/// </summary>
+public sealed class SchemaPushTrackerItem : INotifyPropertyChanged
+{
+    private bool _isExpanded;
+
+    public SchemaPushTrackerItem(string trackerName, IReadOnlyList<SchemaPushSection> sections)
+    {
+        TrackerName = trackerName;
+        Sections = sections;
+        Changes = sections.SelectMany(static section => section.Changes).ToArray();
+        _isExpanded = HasChanges;
+        ApplyAllCommand = new RelayCommand(() => SchemaPushViewModel.Choose(Changes, SchemaPushChoice.Schema), () => HasChanges);
+        SkipAllCommand = new RelayCommand(() => SchemaPushViewModel.Choose(Changes, SchemaPushChoice.Tracker), () => HasChanges);
+        DecideLaterCommand = new RelayCommand(() => SchemaPushViewModel.Choose(Changes, null), () => HasChanges);
+        foreach (SchemaPushChangeItem change in Changes)
             change.Change.PropertyChanged += (_, _) =>
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DecidedText)));
     }
@@ -73,36 +153,46 @@ public sealed class SchemaPushTrackerItem : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string TrackerName { get; }
+    public IReadOnlyList<SchemaPushSection> Sections { get; }
     public IReadOnlyList<SchemaPushChangeItem> Changes { get; }
     public bool HasChanges => Changes.Count > 0;
-    public bool IsUpToDate => !HasChanges;
 
-    /// <summary>How far this Tracker's changes are decided: "2 of 3 decided", or that it is skipped.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) return;
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+        }
+    }
+
+    /// <summary>How far this Tracker's changes are decided: "2 of 3 decided", or that it is left for later.</summary>
     public string DecidedText
     {
         get
         {
-            int decided = Changes.Count(static change => change.Change.Choice is not null);
+            int decided = Changes.Count(static change => change.IsDecided);
             return decided == 0
                 ? "Nothing decided: this tracker is left for a later push."
                 : $"{decided} of {Changes.Count} decided";
         }
     }
 
-    public ICommand UseSchemaForAllCommand { get; }
-    public ICommand KeepTrackerForAllCommand { get; }
+    public ICommand ApplyAllCommand { get; }
+    public ICommand SkipAllCommand { get; }
     public ICommand DecideLaterCommand { get; }
-
-    private void Choose(SchemaPushChoice? choice)
-    {
-        foreach (SchemaPushChangeItem change in Changes) change.Change.Choice = choice;
-    }
+    public string ApplyAllAutomationName => $"Apply all changes to {TrackerName}";
+    public string SkipAllAutomationName => $"Skip all changes to {TrackerName}";
+    public string DecideLaterAutomationName => $"Decide later for {TrackerName}";
 }
 
 /// <summary>
-/// The schema's changes since its last push, and the push review: one review for every Tracker made from
-/// the schema, where each change is decided per Tracker. Use schema applies it, Keep tracker declines it, and
-/// a change left undecided is offered again at a later push.
+/// The schema's changes since its last push, and the push review, laid out as the import review: a folding
+/// block per Tracker made from the schema, with the changes in sections, each decided with Apply or Skip.
+/// Apply takes the schema's change, Skip declines it, and a change left undecided is offered again at a later
+/// push. Trackers that are up to date are folded away together. Cancel asks twice once anything is decided.
 /// </summary>
 public sealed class SchemaPushViewModel : INotifyPropertyChanged
 {
@@ -112,13 +202,15 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
     private readonly ILogger _logger;
     private readonly AsyncCommand _openReviewCommand;
     private readonly AsyncCommand _applyCommand;
-    private readonly RelayCommand _useSchemaForAllCommand;
-    private readonly RelayCommand _keepTrackersForAllCommand;
+    private readonly RelayCommand _applyAllCommand;
+    private readonly RelayCommand _skipAllCommand;
+    private readonly RelayCommand _cancelReviewCommand;
     private SchemaPendingChanges? _pending;
     private SchemaPushReview? _review;
     private string? _errorMessage;
     private bool _isEditable;
     private bool _isBusy;
+    private bool _isConfirmingCancel;
 
     public SchemaPushViewModel(SchemaId schemaId, SchemaTrackerService service, bool isEditable,
         NotificationCenter? notifications = null, ILogger? logger = null)
@@ -130,11 +222,12 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
         _logger = logger ?? NullLogger.Instance;
         PendingChanges = [];
         ReviewTrackers = [];
+        UpToDateTrackers = [];
         _openReviewCommand = new AsyncCommand(OpenReviewAsync, () => !_isBusy && CanPush);
         _applyCommand = new AsyncCommand(ApplyAsync, () => !_isBusy && _review?.CanApply == true);
-        _useSchemaForAllCommand = new RelayCommand(() => ChooseAll(SchemaPushChoice.Schema), () => HasReviewChanges);
-        _keepTrackersForAllCommand = new RelayCommand(() => ChooseAll(SchemaPushChoice.Tracker), () => HasReviewChanges);
-        CancelReviewCommand = new RelayCommand(CloseReview, () => !_isBusy);
+        _applyAllCommand = new RelayCommand(() => Choose(Items, SchemaPushChoice.Schema), () => HasReviewChanges);
+        _skipAllCommand = new RelayCommand(() => Choose(Items, SchemaPushChoice.Tracker), () => HasReviewChanges);
+        _cancelReviewCommand = new RelayCommand(CancelReview, () => !_isBusy);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -158,7 +251,14 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
         var p => $"{Count(p.Changes.Count, "change")} not yet pushed to {Count(p.TrackersBehindCount, "tracker")}",
     };
 
+    /// <summary>The Trackers with changes to decide, each in its own folding block.</summary>
     public ObservableCollection<SchemaPushTrackerItem> ReviewTrackers { get; }
+
+    /// <summary>The Trackers that already have the schema's changes, folded away together.</summary>
+    public ObservableCollection<string> UpToDateTrackers { get; }
+    public bool HasUpToDate => UpToDateTrackers.Count > 0;
+    public string UpToDateHeader => $"Already up to date ({UpToDateTrackers.Count})";
+
     public bool IsReviewOpen => _review is not null;
     public bool HasReviewChanges => _review?.HasChanges == true;
     public int PendingChoiceCount => _review?.Changes.Count(static c => c.Choice is null) ?? 0;
@@ -170,6 +270,19 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
             ? $"All {Count(_review.Changes.Count, "change")} decided."
             : $"{_review.DecidedCount} of {Count(_review.Changes.Count, "change")} decided. " +
               "Undecided changes aren't pushed now and are offered again next time.";
+
+    public bool IsConfirmingCancel
+    {
+        get => _isConfirmingCancel;
+        private set
+        {
+            if (!SetField(ref _isConfirmingCancel, value)) return;
+            OnPropertyChanged(nameof(CancelLabel));
+        }
+    }
+
+    public string CancelLabel => IsConfirmingCancel ? "Confirm cancel" : "Cancel";
+    public string CancelWarning => "Nothing will be pushed.";
 
     public string? ErrorMessage
     {
@@ -184,9 +297,11 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
 
     public ICommand OpenReviewCommand => _openReviewCommand;
     public ICommand ApplyCommand => _applyCommand;
-    public ICommand UseSchemaForAllCommand => _useSchemaForAllCommand;
-    public ICommand KeepTrackersForAllCommand => _keepTrackersForAllCommand;
-    public ICommand CancelReviewCommand { get; }
+    public ICommand ApplyAllCommand => _applyAllCommand;
+    public ICommand SkipAllCommand => _skipAllCommand;
+    public ICommand CancelReviewCommand => _cancelReviewCommand;
+
+    private IEnumerable<SchemaPushChangeItem> Items => ReviewTrackers.SelectMany(static tracker => tracker.Changes);
 
     /// <summary>Reads the changes since the last push again.</summary>
     public async Task RefreshAsync(bool isEditable, CancellationToken cancellationToken = default)
@@ -219,6 +334,48 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
         });
     }
 
+    internal static void Choose(IEnumerable<SchemaPushChangeItem> changes, SchemaPushChoice? choice)
+    {
+        foreach (SchemaPushChangeItem change in changes.ToArray()) change.Change.Choice = choice;
+    }
+
+    /// <summary>
+    /// A tracker's changes in the import review's sections: removed entities, renamed and regrouped ones, changed
+    /// dependencies (with what the entity depends on each side) and new entities. Empty sections are left out.
+    /// </summary>
+    internal static IReadOnlyList<SchemaPushSection> Sections(TrackerPushPlan plan)
+    {
+        string tracker = plan.Tracker.Name;
+        SchemaPushChangeItem[] items = plan.Changes.Select(static change => new SchemaPushChangeItem(change)).ToArray();
+        HashSet<SchemaEntityId> added = items
+            .Where(static item => item.Change.Kind is SchemaPushChangeKind.Added or SchemaPushChangeKind.Linked)
+            .Select(static item => item.Change.SchemaEntityId).ToHashSet();
+        List<SchemaPushSection> sections = [];
+
+        void Add(string title, string description, IEnumerable<SchemaPushCard> cards)
+        {
+            SchemaPushCard[] list = [.. cards];
+            if (list.Length > 0) sections.Add(new SchemaPushSection(tracker, title, description, list));
+        }
+
+        IEnumerable<SchemaPushCard> PerEntity(Func<SchemaPushChangeItem, bool> include,
+            Func<SchemaEntityId, SchemaPushDependencyComparison?>? compare = null) =>
+            items.Where(include).GroupBy(static item => item.Change.SchemaEntityId)
+                .Select(group => new SchemaPushCard(group.First().Change.EntityName, group.ToArray(), compare?.Invoke(group.Key)));
+
+        Add("Removed entities", "The schema no longer has these entities. Apply archives them in this tracker.",
+            PerEntity(static item => item.Change.Kind == SchemaPushChangeKind.Removed));
+        Add("Renamed and regrouped", "The schema renamed these entities or moved them to another group.",
+            PerEntity(static item => item.Change.Kind is SchemaPushChangeKind.Name or SchemaPushChangeKind.Group));
+        Add("Changed dependencies", "What these entities depend on in the schema differs from this tracker.",
+            PerEntity(item => item.Change.Kind is SchemaPushChangeKind.DependencyAdded or SchemaPushChangeKind.DependencyRemoved &&
+                              !added.Contains(item.Change.SchemaEntityId),
+                id => plan.DependencyComparisons.FirstOrDefault(comparison => comparison.SchemaEntityId == id)));
+        Add("New entities", "The schema has these entities; this tracker doesn't yet.",
+            PerEntity(item => added.Contains(item.Change.SchemaEntityId)));
+        return sections;
+    }
+
     private async Task ApplyAsync()
     {
         if (_review is not { } review) return;
@@ -235,13 +392,15 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
         });
     }
 
-    private void ChooseAll(SchemaPushChoice choice)
+    /// <summary>Closes the review; once anything is decided, only on the second Cancel.</summary>
+    private void CancelReview()
     {
-        foreach (SchemaPushChange change in _review?.Changes ?? []) change.Choice = choice;
-    }
+        if (_review is { DecidedCount: > 0 } && !IsConfirmingCancel)
+        {
+            IsConfirmingCancel = true;
+            return;
+        }
 
-    private void CloseReview()
-    {
         SetReview(null);
         ErrorMessage = null;
     }
@@ -252,25 +411,30 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
             foreach (SchemaPushChange change in _review.Changes) change.PropertyChanged -= OnChoiceChanged;
         _review = review;
         ReviewTrackers.Clear();
+        UpToDateTrackers.Clear();
         if (review is not null)
         {
             foreach (SchemaPushChange change in review.Changes) change.PropertyChanged += OnChoiceChanged;
             foreach (TrackerPushPlan plan in review.Trackers)
-                ReviewTrackers.Add(new SchemaPushTrackerItem(plan.Tracker.Name,
-                    plan.Changes.Select(static change => new SchemaPushChangeItem(change)).ToArray()));
+                if (plan.HasChanges) ReviewTrackers.Add(new SchemaPushTrackerItem(plan.Tracker.Name, Sections(plan)));
+                else UpToDateTrackers.Add(plan.Tracker.Name);
         }
         OnPropertyChanged(nameof(IsReviewOpen));
         OnPropertyChanged(nameof(HasReviewChanges));
+        OnPropertyChanged(nameof(HasUpToDate));
+        OnPropertyChanged(nameof(UpToDateHeader));
         OnChoiceChanged(null, EventArgs.Empty);
+        IsConfirmingCancel = false;
     }
 
     private void OnChoiceChanged(object? sender, EventArgs e)
     {
+        IsConfirmingCancel = false;
         OnPropertyChanged(nameof(PendingChoiceCount));
         OnPropertyChanged(nameof(ReviewSummary));
         _applyCommand.NotifyCanExecuteChanged();
-        _useSchemaForAllCommand.NotifyCanExecuteChanged();
-        _keepTrackersForAllCommand.NotifyCanExecuteChanged();
+        _applyAllCommand.NotifyCanExecuteChanged();
+        _skipAllCommand.NotifyCanExecuteChanged();
     }
 
     private async Task RunAsync(Func<Task> action)
@@ -298,7 +462,7 @@ public sealed class SchemaPushViewModel : INotifyPropertyChanged
     {
         _openReviewCommand.NotifyCanExecuteChanged();
         _applyCommand.NotifyCanExecuteChanged();
-        ((RelayCommand)CancelReviewCommand).NotifyCanExecuteChanged();
+        _cancelReviewCommand.NotifyCanExecuteChanged();
     }
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";

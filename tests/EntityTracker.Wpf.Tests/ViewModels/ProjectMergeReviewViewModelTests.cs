@@ -42,6 +42,42 @@ public sealed class ProjectMergeReviewViewModelTests
         Assert.All(review.Decisions().Values, static side => Assert.Equal(MergeSide.Remote, side));
     }
 
+    [Fact]
+    public void ConflictsAreInSectionsByKindEachWithAForAllPerSide()
+    {
+        ProjectMergeReviewViewModel review = new([
+            Conflict("a", ProjectConflictKind.Field, "x"), Conflict("b", ProjectConflictKind.Addition, "Not present"),
+            Conflict("c", ProjectConflictKind.Relationship, "y")
+        ]);
+
+        // As the import review: removals first, then changes, then additions; kinds without conflicts are left out.
+        Assert.Equal(["Changed on both sides", "Added on both sides"], review.Sections.Select(static s => s.Title));
+        Assert.Equal(["a", "c"], review.Sections[0].Rows.Select(static row => row.Path));
+        review.Sections[0].KeepRemoteForAllCommand.Execute(null);
+        Assert.Equal([MergeSide.Remote, null, MergeSide.Remote], review.Rows.Select(static row => row.Choice));
+        review.Sections[1].KeepLocalForAllCommand.Execute(null);
+        Assert.True(review.AllResolved);
+    }
+
+    [Fact]
+    public void CancelSyncAsksToConfirmOnceAConflictIsChosen()
+    {
+        ProjectMergeReviewViewModel review = new([Conflict("a", ProjectConflictKind.Deletion, "x")]);
+        Assert.Equal("Deleted on one side", Assert.Single(review.Sections).Title);
+        Assert.Equal("Cancel sync", review.CancelLabel);
+        Assert.True(review.RequestCancel());
+
+        review.Rows[0].IsLocal = true;
+        Assert.False(review.RequestCancel());
+        Assert.True(review.IsConfirmingCancel);
+        Assert.Equal("Confirm cancel", review.CancelLabel);
+        // A new choice takes the question back; asked again, the second Cancel closes the review.
+        review.Rows[0].IsRemote = true;
+        Assert.False(review.IsConfirmingCancel);
+        Assert.False(review.RequestCancel());
+        Assert.True(review.RequestCancel());
+    }
+
     private static ProjectMergeChoiceRow Row(ProjectConflictKind kind, string baseValue) =>
         new(Conflict("Tracker/1", kind, baseValue));
 

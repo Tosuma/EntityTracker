@@ -155,10 +155,10 @@ internal sealed class ReadmeScreenshotGenerator
 
             shell.ProjectReport!.Audience = EntityTracker.Reporting.ProjectReports.ReportAudience.Client;
 
-            // The Schemas page, and a schema open in its editor and as a graph, with changes to push to a
-            // tracker made from it. That tracker is purged afterwards, so later pages don't show it.
+            // The Schemas page, and a schema open in its editor and as a graph, with changes to push to the
+            // trackers made from it. Those trackers are purged afterwards, so later pages don't show them.
             SchemaId orderModel = await SeedSchemasAsync(provider, project.Id, cancellationToken);
-            TrackerId schemaTracker = await SeedSchemaChangesAsync(provider, orderModel, cancellationToken);
+            IReadOnlyList<TrackerId> schemaTrackerIds = await SeedSchemaChangesAsync(provider, orderModel, cancellationToken);
             await shell.NavigateAsync(ShellDestination.Schemas, cancellationToken);
             await renderer.CaptureAsync("project-schemas.png", settleMilliseconds: 500);
             await shell.SchemasPage!.OpenAsync(orderModel, cancellationToken);
@@ -171,15 +171,16 @@ internal sealed class ReadmeScreenshotGenerator
             schemaEditor.EditCommand.Execute(null);
             await renderer.CaptureAsync("schema-entity-edit.png", settleMilliseconds: 500);
             schemaEditor.Form.CancelCommand.Execute(null);
-            await schemaEditor.Push!.OpenReviewAsync();
-            await renderer.CaptureAsync("schema-push.png", settleMilliseconds: 500);
-            schemaEditor.Push.CancelReviewCommand.Execute(null);
+            await CaptureSchemaPushAsync(schemaEditor.Push!, renderer);
             await CaptureSchemaImportAsync(provider, shell.SchemasPage, workspace.RootDirectory, renderer,
                 cancellationToken);
             shell.SchemasPage.CloseEditor();
             TrackerManagementService schemaTrackers = provider.GetRequiredService<TrackerManagementService>();
-            await schemaTrackers.RecycleAsync(schemaTracker, cancellationToken);
-            await schemaTrackers.PurgeAsync(new PurgeTrackerRequest(schemaTracker), cancellationToken);
+            foreach (TrackerId schemaTracker in schemaTrackerIds)
+            {
+                await schemaTrackers.RecycleAsync(schemaTracker, cancellationToken);
+                await schemaTrackers.PurgeAsync(new PurgeTrackerRequest(schemaTracker), cancellationToken);
+            }
             await shell.NavigateAsync(ShellDestination.ProjectDashboard, cancellationToken);
             // Synced as of now, so the card shows the synced icon after the earlier screenshots' edits.
             ProjectSyncLink repositoryFixture = await SyncedLinkAsync();
@@ -242,16 +243,40 @@ internal sealed class ReadmeScreenshotGenerator
             await linkStore.SaveAsync(repositoryFixture, cancellationToken);
             await shell.ProjectReporting.RepositoryCard.RefreshAsync(cancellationToken);
             // The questions sync and import ask are dialogs in the main window.
+            // A conflict of each kind, so every section of the merge review shows; one is already chosen.
             var mergeReview = shell.Dialogs.ReviewMergeAsync([
-                new ProjectMergeConflict("Tracker/00000000-0000-0000-0000-000000000001",
+                new ProjectMergeConflict("Tracker/00000000-0000-0000-0000-000000000001/Entity/Shipment label",
+                    ProjectConflictKind.Deletion, "Shipment label", null, "Shipment label")
+                {
+                    Display = new ProjectMergeConflictDisplay("Delivery: Shipment label",
+                        "Shipment label (group Fulfilment)",
+                        "Not present: deleted on this computer",
+                        "Shipment label (group Shipping)")
+                },
+                new ProjectMergeConflict("Tracker/00000000-0000-0000-0000-000000000001/Entity/Orders/Notes",
+                    ProjectConflictKind.Field, "Check stock levels", "Local notes", "Remote notes")
+                {
+                    Display = new ProjectMergeConflictDisplay("Delivery: Orders: internal notes",
+                        "Check stock levels",
+                        "Add invoice validation before release",
+                        "Coordinate rollout with the fulfillment team")
+                },
+                new ProjectMergeConflict("Tracker/00000000-0000-0000-0000-000000000001/Entity/Payment/DueDate",
+                    ProjectConflictKind.Field, "2027-01-15", "2027-01-22", "2027-01-29")
+                {
+                    Display = new ProjectMergeConflictDisplay("Delivery: Payment: due date",
+                        "15 January 2027", "22 January 2027", "29 January 2027")
+                },
+                new ProjectMergeConflict("Tracker/00000000-0000-0000-0000-000000000002",
                     ProjectConflictKind.Addition, null, "Local Tracker snapshot", "Remote Tracker snapshot")
                 {
-                    Display = new ProjectMergeConflictDisplay("Tracker: Delivery",
+                    Display = new ProjectMergeConflictDisplay("Tracker: Returns",
                         "Not present",
-                        "Entity: Orders / Internal notes: Add invoice validation before release",
-                        "Entity: Orders / Internal notes: Coordinate rollout with the fulfillment team")
+                        "Entity: Refund / Internal notes: Refunds go back to the original payment method",
+                        "Entity: Refund / Internal notes: Refunds are paid out as store credit")
                 }
             ], cancellationToken);
+            shell.Dialogs.MergeReview!.Rows[1].IsLocal = true;
             await renderer.CaptureAsync("project-merge-review.png", settleMilliseconds: 900);
             shell.Dialogs.AnswerMergeReview(null);
             await mergeReview;
@@ -970,21 +995,34 @@ internal sealed class ReadmeScreenshotGenerator
     }
 
     /// <summary>
-    /// A tracker made from the schema, then later changes on both sides: the tracker regroups Payment, and
-    /// the schema renames Price list, adds Refund and regroups Payment too, which the push asks about.
+    /// Three trackers made from the schema, then later changes on both sides. The schema renames Price list,
+    /// regroups Payment and changes what it depends on, adds Refund and removes Gift card. Storefront rollout
+    /// regroups Payment too, which the push marks as a conflict; Back office pilot already renamed Price list
+    /// itself, so it isn't asked about that; Warehouse pilot has taken every change, so it is up to date.
     /// </summary>
-    private static async Task<TrackerId> SeedSchemaChangesAsync(IServiceProvider provider, SchemaId schemaId,
-        CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<TrackerId>> SeedSchemaChangesAsync(IServiceProvider provider,
+        SchemaId schemaId, CancellationToken cancellationToken)
     {
         SchemaTrackerService trackers = provider.GetRequiredService<SchemaTrackerService>();
         SchemaEditingService editing = provider.GetRequiredService<SchemaEditingService>();
-        Tracker tracker = await trackers.CreateTrackerAsync(schemaId, "Storefront rollout", cancellationToken);
-        TrackedEntity payment = (await provider.GetRequiredService<IEntityRepository>()
-                .GetAllAsync(tracker.Id, cancellationToken))
-            .Single(entity => entity.SourceName == "Payment");
+        IEntityRepository entities = provider.GetRequiredService<IEntityRepository>();
+        ITrackedStateStore state = provider.GetRequiredService<ITrackedStateStore>();
+        // Gift card is in the schema only while the trackers are made, so a push offers its removal.
+        await editing.SaveEntityAsync(schemaId, new SchemaEntityEdit(null, "Gift card", "Finance", ["Currency"]),
+            cancellationToken);
+        Tracker storefront = await trackers.CreateTrackerAsync(schemaId, "Storefront rollout", cancellationToken);
+        Tracker backOffice = await trackers.CreateTrackerAsync(schemaId, "Back office pilot", cancellationToken);
+        Tracker warehouse = await trackers.CreateTrackerAsync(schemaId, "Warehouse pilot", cancellationToken);
+
+        async Task<TrackedEntity> EntityAsync(Tracker tracker, string name) =>
+            (await entities.GetAllAsync(tracker.Id, cancellationToken)).Single(entity => entity.SourceName == name);
+        TrackedEntity payment = await EntityAsync(storefront, "Payment");
         payment.ChangeGroupName("Billing");
-        await provider.GetRequiredService<ITrackedStateStore>().ApplyAsync(tracker.Id,
+        await state.ApplyAsync(storefront.Id,
             new TrackedStateChangeSet([], [], [], entitiesWithGroupNameToUpdate: [payment]), cancellationToken);
+        TrackedEntity priceList = await EntityAsync(backOffice, "Price list");
+        priceList.ChangeSourceName("Price book");
+        await state.ApplyAsync(backOffice.Id, new TrackedStateChangeSet([], [priceList], []), cancellationToken);
 
         SchemaContent content = await editing.GetContentAsync(schemaId, cancellationToken);
         SchemaEntity Find(string name) => content.Entities.Single(entity => entity.Name == name);
@@ -992,11 +1030,40 @@ internal sealed class ReadmeScreenshotGenerator
             new SchemaEntityEdit(Find("Price list").Id, "Price book", "Catalogue", ["Product", "Currency"]),
             cancellationToken);
         await editing.SaveEntityAsync(schemaId,
-            new SchemaEntityEdit(Find("Payment").Id, "Payment", "Payments", ["Invoice", "Currency"]),
+            new SchemaEntityEdit(Find("Payment").Id, "Payment", "Payments", ["Invoice", "Customer"]),
             cancellationToken);
         await editing.SaveEntityAsync(schemaId,
             new SchemaEntityEdit(null, "Refund", "Payments", ["Payment"]), cancellationToken);
-        return tracker.Id;
+        await editing.RemoveEntityAsync(schemaId, Find("Gift card").Id, cancellationToken);
+
+        // Warehouse pilot takes every change, the others none yet.
+        SchemaPushReview review = await trackers.ReviewPushAsync(schemaId, cancellationToken);
+        foreach (SchemaPushChange change in review.Trackers.Single(plan => plan.Tracker.Id == warehouse.Id).Changes)
+            change.Choice = SchemaPushChoice.Schema;
+        await trackers.ApplyPushAsync(review, cancellationToken);
+        return [storefront.Id, backOffice.Id, warehouse.Id];
+    }
+
+    /// <summary>
+    /// The push review, part decided: Back office pilot is decided and folded, Storefront rollout is open with
+    /// a change in every section and some decided, and Warehouse pilot is folded away as up to date; then the
+    /// same review scrolled to its end. Cancelled afterwards.
+    /// </summary>
+    private static async Task CaptureSchemaPushAsync(SchemaPushViewModel push, WpfScreenshotRenderer renderer)
+    {
+        await push.OpenReviewAsync();
+        SchemaPushTrackerItem backOffice = push.ReviewTrackers.Single(tracker => tracker.TrackerName == "Back office pilot");
+        backOffice.ApplyAllCommand.Execute(null);
+        backOffice.IsExpanded = false;
+        SchemaPushTrackerItem storefront = push.ReviewTrackers.Single(tracker => tracker.TrackerName == "Storefront rollout");
+        storefront.Sections.Single(section => section.Title == "New entities").ApplyAllCommand.Execute(null);
+        storefront.Sections.Single(section => section.Title == "Changed dependencies").Changes.First().IsApplied = true;
+        storefront.Sections.Single(section => section.Title == "Renamed and regrouped").Changes.First().IsSkipped = true;
+        await renderer.CaptureAsync("schema-push.png", settleMilliseconds: 500);
+        // Further down: what an entity depends on each side, a new entity, and the trackers already up to date.
+        await renderer.BringNamedElementIntoViewAndCaptureAsync("SchemaPushUpToDate", "schema-push-sections.png");
+        push.CancelReviewCommand.Execute(null);
+        push.CancelReviewCommand.Execute(null);
     }
 
     /// <summary>

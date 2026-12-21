@@ -2265,23 +2265,32 @@ public sealed class ShellViewModelTests(Xunit.Abstractions.ITestOutputHelper out
         await WaitUntilAsync(() => push.IsReviewOpen);
         SchemaPushTrackerItem tracker = Assert.Single(push.ReviewTrackers);
         Assert.Equal("Team A", tracker.TrackerName);
-        SchemaPushChangeItem change = Assert.Single(tracker.Changes);
+        Assert.True(tracker.IsExpanded);
+        Assert.False(push.HasUpToDate);
+        SchemaPushSection section = Assert.Single(tracker.Sections);
+        Assert.Equal("Renamed and regrouped", section.Title);
+        SchemaPushChangeItem change = Assert.Single(Assert.Single(section.Cards).Changes);
         Assert.Equal("Use group Commerce", change.UseSchemaLabel);
         Assert.Equal("Keep group Billing", change.KeepTrackerLabel);
         Assert.Equal(" This tracker changed it too.", change.ConflictNote);
         // Nothing is preselected: undecided, the tracker is left for a later push.
-        Assert.False(change.UseSchema || change.KeepTracker);
+        Assert.False(change.IsApplied || change.IsSkipped);
         Assert.Equal("Nothing decided: this tracker is left for a later push.", tracker.DecidedText);
         Assert.StartsWith("0 of 1 change decided.", push.ReviewSummary);
         Assert.False(push.ApplyCommand.CanExecute(null));
-        tracker.KeepTrackerForAllCommand.Execute(null);
-        Assert.True(change.KeepTracker);
+        tracker.SkipAllCommand.Execute(null);
+        Assert.True(change.IsSkipped);
         Assert.Equal("1 of 1 decided", tracker.DecidedText);
         Assert.True(push.ApplyCommand.CanExecute(null));
+        // Once something is decided, Cancel asks to confirm first; a new choice takes the question back.
+        push.CancelReviewCommand.Execute(null);
+        Assert.True(push.IsReviewOpen && push.IsConfirmingCancel);
+        Assert.Equal("Confirm cancel", push.CancelLabel);
         tracker.DecideLaterCommand.Execute(null);
+        Assert.False(push.IsConfirmingCancel);
         Assert.False(push.ApplyCommand.CanExecute(null));
-        push.UseSchemaForAllCommand.Execute(null);
-        Assert.True(change.UseSchema);
+        push.ApplyAllCommand.Execute(null);
+        Assert.True(change.IsApplied);
         Assert.Equal("All 1 change decided.", push.ReviewSummary);
         push.ApplyCommand.Execute(null);
         await WaitUntilAsync(() => !push.IsReviewOpen && !push.HasPendingChanges);

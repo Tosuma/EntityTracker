@@ -364,94 +364,163 @@
                 </DockPanel>
             </Border>
 
-            <!-- The push review: a dialog over the open schema, as large as the page allows. -->
+            <!-- The push review, laid out as the import review: a folding block per tracker with changes, holding
+                 the changes in sections, each decided with Apply or Skip; up-to-date trackers are folded away
+                 together. Undecided changes wait for a later push. Cancel asks twice once anything is decided. -->
             <controls:ModalDialog x:Name="SchemaPushReview" Grid.RowSpan="4" Panel.ZIndex="90" Size="Large"
                                   ScrollsBody="False" Title="Push to trackers" DataContext="{Binding Push}"
+                                  Description="Decide each change for each tracker; nothing changes until you select Push. A change you leave undecided isn't pushed now and is offered again next time."
                                   IsOpen="{Binding IsReviewOpen, FallbackValue=False}"
                                   CancelCommand="{Binding CancelReviewCommand}">
                 <controls:ModalDialog.Footer>
                     <StackPanel Orientation="Horizontal">
+                        <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding CancelWarning}"
+                                   Visibility="{Binding IsConfirmingCancel, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <Button x:Name="ApplyPushButton" Margin="0,0,8,0" Command="{Binding ApplyCommand}" Content="Push"
-                                    Style="{StaticResource PrimaryButtonStyle}" />
-                            <Button Command="{Binding CancelReviewCommand}" Content="Cancel" />
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                        <!-- Both labels share one cell, so the button keeps its width when it asks to confirm. -->
+                        <Button x:Name="SchemaPushCancelButton" Command="{Binding CancelReviewCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                AutomationProperties.Name="{Binding CancelLabel}">
+                            <Grid>
+                                <TextBlock Text="Confirm cancel" Visibility="Hidden" />
+                                <TextBlock HorizontalAlignment="Center" Text="{Binding CancelLabel}" />
+                            </Grid>
+                        </Button>
                     </StackPanel>
                 </controls:ModalDialog.Footer>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <TextBlock x:Name="SchemaPushIntro" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   Text="These are the schema's changes since its last push that each tracker doesn't have yet. Choose Use schema to bring a change into the tracker, or Keep tracker to decline it. A change you leave undecided isn't pushed now and is offered again next time, so each tracker can be handled when it suits." />
-                        <TextBlock x:Name="SchemaPushUntouched" Margin="0,6,0,0" Style="{StaticResource PageDescriptionTextStyle}"
-                                   TextWrapping="Wrap"
-                                   Text="A push never changes statuses, notes, developers, priorities, due dates or Filter active." />
-                    </StackPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                                     Visibility="{Binding HasReviewChanges, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Button Margin="0,0,8,0" Command="{Binding UseSchemaForAllCommand}" Content="Use schema for all" />
-                            <Button Command="{Binding KeepTrackersForAllCommand}" Content="Keep trackers for all" />
+                            <Button Margin="0,0,8,0" Command="{Binding ApplyAllCommand}" Content="Apply all"
+                                    AutomationProperties.Name="Apply all changes to every tracker" />
+                            <Button Command="{Binding SkipAllCommand}" Content="Skip all"
+                                    AutomationProperties.Name="Skip all changes to every tracker" />
                         </StackPanel>
-                        <TextBlock Style="{StaticResource ReviewSummaryTextStyle}" Text="{Binding ReviewSummary}" />
+                        <TextBlock x:Name="SchemaPushSummary" Style="{StaticResource ReviewSummaryTextStyle}" Text="{Binding ReviewSummary}" />
                     </DockPanel>
+                    <TextBlock x:Name="SchemaPushUntouched" DockPanel.Dock="Top" Margin="0,0,0,10"
+                               Style="{StaticResource PageDescriptionTextStyle}" TextWrapping="Wrap"
+                               Text="A push never changes statuses, notes, developers, priorities, due dates or Filter active." />
                     <Border Margin="0,12,0,0" DockPanel.Dock="Bottom" Style="{StaticResource ErrorMessageStyle}"
-                                Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock AutomationProperties.LiveSetting="Assertive" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
-                        </Border>
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="SchemaPushTrackers" ItemsSource="{Binding ReviewTrackers}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource ReviewItemCardStyle}">
-                                        <StackPanel>
-                                            <DockPanel>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                                                            Visibility="{Binding HasChanges, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <Button Margin="0,0,8,0" Command="{Binding UseSchemaForAllCommand}" Content="Use schema for all"
-                                                            AutomationProperties.Name="{Binding TrackerName, StringFormat=Use the schema for all changes to {0}}" />
-                                                    <Button Margin="0,0,8,0" Command="{Binding KeepTrackerForAllCommand}" Content="Keep tracker for all"
-                                                            AutomationProperties.Name="{Binding TrackerName, StringFormat=Keep {0} for all changes}" />
+                            Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock AutomationProperties.LiveSetting="Assertive" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                    </Border>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  CanContentScroll="False">
+                        <!-- Room for the scroll bar, which overlays the content. -->
+                        <StackPanel Margin="0,0,16,0">
+                            <ItemsControl x:Name="SchemaPushTrackers" ItemsSource="{Binding ReviewTrackers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,12">
+                                                <!-- Over the expander's header row, left of its chevron, but not in the header,
+                                                     so the buttons don't fold it and the sections get the full width. -->
+                                                <StackPanel Panel.ZIndex="1" Margin="0,14,52,0" HorizontalAlignment="Right"
+                                                            VerticalAlignment="Top" Orientation="Horizontal">
+                                                    <Button Margin="0,0,8,0" Command="{Binding ApplyAllCommand}" Content="Apply all"
+                                                            AutomationProperties.Name="{Binding ApplyAllAutomationName}" />
+                                                    <Button Margin="0,0,8,0" Command="{Binding SkipAllCommand}" Content="Skip all"
+                                                            AutomationProperties.Name="{Binding SkipAllAutomationName}" />
                                                     <Button Command="{Binding DecideLaterCommand}" Content="Decide later"
                                                             ToolTip="Clear this tracker's choices, so it is left for a later push"
-                                                            AutomationProperties.Name="{Binding TrackerName, StringFormat=Decide later for {0}}" />
+                                                            AutomationProperties.Name="{Binding DecideLaterAutomationName}" />
                                                 </StackPanel>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Style="{StaticResource SectionHeadingTextStyle}" Text="{Binding TrackerName}" />
-                                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                                               Text="{Binding DecidedText}"
-                                                               Visibility="{Binding HasChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                                               Text="Already up to date."
-                                                               Visibility="{Binding IsUpToDate, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <ItemsControl ItemsSource="{Binding Changes}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel>
-                                                            <controls:EntityNameTextBlock Style="{StaticResource ReviewSentenceTextStyle}"
-                                                                                          EntityText="{Binding Change.DescriptionText}"
-                                                                                          TrailingNote="{Binding ConflictNote}" />
-                                                            <WrapPanel Margin="0,4,0,0">
-                                                                <!-- Labels hold names that may contain "_", so they are plain text, not access keys. -->
-                                                                <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
-                                                                             AutomationProperties.Name="{Binding UseSchemaLabel}"
-                                                                             IsChecked="{Binding UseSchema, Mode=TwoWay}">
-                                                                    <controls:EntityNameTextBlock EntityText="{Binding Change.UseSchemaText}" TextWrapping="Wrap" />
-                                                                </RadioButton>
-                                                                <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
-                                                                             AutomationProperties.Name="{Binding KeepTrackerLabel}"
-                                                                             IsChecked="{Binding KeepTracker, Mode=TwoWay}">
-                                                                    <controls:EntityNameTextBlock EntityText="{Binding Change.KeepTrackerText}" TextWrapping="Wrap" />
-                                                                </RadioButton>
-                                                            </WrapPanel>
+                                                <Expander x:Name="SchemaPushTracker" IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding TrackerName}">
+                                                    <Expander.Header>
+                                                        <!-- Room for the buttons laid over the header row. -->
+                                                        <StackPanel Margin="0,0,340,0">
+                                                            <TextBlock Style="{StaticResource SectionHeadingTextStyle}" Text="{Binding TrackerName}"
+                                                                       AutomationProperties.HeadingLevel="Level3" />
+                                                            <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
+                                                                       Text="{Binding DecidedText}" />
                                                         </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                                    </Expander.Header>
+                                                    <ItemsControl x:Name="SchemaPushSections" Margin="0,12,0,0" ItemsSource="{Binding Sections}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Style="{StaticResource ReviewSectionStyle}">
+                                                                    <DockPanel Style="{StaticResource ReviewSectionHeaderStyle}">
+                                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <Button Margin="0,0,8,0" Command="{Binding ApplyAllCommand}" Content="Apply all"
+                                                                                    AutomationProperties.Name="{Binding ApplyAllAutomationName}" />
+                                                                            <Button Command="{Binding SkipAllCommand}" Content="Skip all"
+                                                                                    AutomationProperties.Name="{Binding SkipAllAutomationName}" />
+                                                                        </StackPanel>
+                                                                        <StackPanel VerticalAlignment="Center">
+                                                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}"
+                                                                                       AutomationProperties.HeadingLevel="Level4" />
+                                                                            <TextBlock Style="{StaticResource ReviewSectionDescriptionTextStyle}" Text="{Binding Description}" />
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                    <ItemsControl ItemsSource="{Binding Cards}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <Border Style="{StaticResource ReviewItemCardStyle}">
+                                                                                    <StackPanel>
+                                                                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                                                        <!-- What the entity depends on in the tracker and in the schema, to compare with the changes. -->
+                                                                                        <StackPanel x:Name="SchemaPushComparison"
+                                                                                                    Visibility="{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                                            <controls:EntityNameTextBlock Margin="0,6,0,0" Style="{StaticResource ReviewComparisonTextStyle}" EntityText="{Binding InTrackerText}" />
+                                                                                            <controls:EntityNameTextBlock Style="{StaticResource ReviewComparisonTextStyle}" EntityText="{Binding InSchemaText}" />
+                                                                                        </StackPanel>
+                                                                                        <ItemsControl ItemsSource="{Binding Changes}">
+                                                                                            <ItemsControl.ItemTemplate>
+                                                                                                <DataTemplate>
+                                                                                                    <StackPanel>
+                                                                                                        <controls:EntityNameTextBlock Style="{StaticResource ReviewSentenceTextStyle}"
+                                                                                                                                      EntityText="{Binding SentenceText}"
+                                                                                                                                      TrailingNote="{Binding ConflictNote}" />
+                                                                                                        <WrapPanel Margin="0,4,0,0">
+                                                                                                            <!-- Plain text, not access keys: names may contain "_". -->
+                                                                                                            <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
+                                                                                                                         IsChecked="{Binding IsApplied, Mode=TwoWay}"
+                                                                                                                         ToolTip="{Binding UseSchemaLabel}"
+                                                                                                                         AutomationProperties.Name="{Binding ApplyAutomationName}">
+                                                                                                                <TextBlock Text="Apply" />
+                                                                                                            </RadioButton>
+                                                                                                            <RadioButton Style="{StaticResource ReviewChoiceStyle}" GroupName="{Binding ChoiceGroup}"
+                                                                                                                         IsChecked="{Binding IsSkipped, Mode=TwoWay}"
+                                                                                                                         ToolTip="{Binding KeepTrackerLabel}"
+                                                                                                                         AutomationProperties.Name="{Binding SkipAutomationName}">
+                                                                                                                <TextBlock Text="Skip" />
+                                                                                                            </RadioButton>
+                                                                                                        </WrapPanel>
+                                                                                                    </StackPanel>
+                                                                                                </DataTemplate>
+                                                                                            </ItemsControl.ItemTemplate>
+                                                                                        </ItemsControl>
+                                                                                    </StackPanel>
+                                                                                </Border>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Expander>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Trackers that already have every change matter less, so they are folded away. -->
+                            <Expander x:Name="SchemaPushUpToDate" Header="{Binding UpToDateHeader}"
+                                      Visibility="{Binding HasUpToDate, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding UpToDateTrackers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="0,2,0,2" Text="{Binding}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </controls:ModalDialog>
@@ -753,8 +822,8 @@
                             <ItemsControl x:Name="SchemaImportSections" ItemsSource="{Binding Sections}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,0,0,12">
-                                            <DockPanel Margin="0,0,0,6">
+                                        <StackPanel Style="{StaticResource ReviewSectionStyle}">
+                                            <DockPanel Style="{StaticResource ReviewSectionHeaderStyle}">
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Margin="0,0,8,0" Command="{Binding ApplyAllCommand}" Content="Apply all"
                                                             AutomationProperties.Name="{Binding ApplyAllAutomationName}" />
@@ -764,8 +833,7 @@
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Style="{StaticResource SectionHeadingTextStyle}" Text="{Binding Title}"
                                                                AutomationProperties.HeadingLevel="Level3" />
-                                                    <TextBlock Margin="0,2,0,0" TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource Brush.Text.Secondary}" Text="{Binding Description}" />
+                                                    <TextBlock Style="{StaticResource ReviewSectionDescriptionTextStyle}" Text="{Binding Description}" />
                                                 </StackPanel>
                                             </DockPanel>
                                             <ItemsControl ItemsSource="{Binding Cards}">
@@ -777,10 +845,8 @@
                                                                 <!-- What the entity depends on now and in the file, to compare with the changes. -->
                                                                 <StackPanel x:Name="SchemaImportComparison"
                                                                             Visibility="{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                                    <controls:EntityNameTextBlock Margin="0,6,0,0" TextWrapping="Wrap"
-                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding NowText}" />
-                                                                    <controls:EntityNameTextBlock Margin="0,4,0,0" TextWrapping="Wrap"
-                                                                                                  Foreground="{DynamicResource Brush.Text.Secondary}" EntityText="{Binding InFileText}" />
+                                                                    <controls:EntityNameTextBlock Margin="0,6,0,0" Style="{StaticResource ReviewComparisonTextStyle}" EntityText="{Binding NowText}" />
+                                                                    <controls:EntityNameTextBlock Style="{StaticResource ReviewComparisonTextStyle}" EntityText="{Binding InFileText}" />
                                                                 </StackPanel>
                                                                 <ItemsControl ItemsSource="{Binding Changes}">
                                                                     <ItemsControl.ItemTemplate>

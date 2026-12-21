@@ -28,7 +28,7 @@ public sealed class ScreenshotCommandLineTests
     [Fact]
     public void Manifest_HasUniquePngNames()
     {
-        Assert.Equal(62, ScreenshotManifest.FileNames.Count);
+        Assert.Equal(63, ScreenshotManifest.FileNames.Count);
         Assert.Contains("sync-states.png", ScreenshotManifest.FileNames);
         Assert.Contains("project-schemas.png", ScreenshotManifest.FileNames);
         Assert.Contains("schema-editor.png", ScreenshotManifest.FileNames);
