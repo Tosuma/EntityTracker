@@ -233,14 +233,16 @@ range or a search with no matches, and errors inside an open dialog appear next 
 
 ![Project sync action needed in the sidebar notification center](images/light/project-sync-action-needed.png)
 
-The merge review lays out each conflict as push review does: a sentence saying what both sides
-changed, then **Keep this computer's** and **Keep the repository's**, each with the value it keeps, and
-what it was before when there was an earlier value. Choose a side for each conflict or apply one choice
-to all; Apply needs every conflict decided. Only
+The merge review has the layout of the schema import and push reviews: the conflicts in sections
+(deleted on one side, changed on both sides, added on both sides), each conflict a card with a sentence
+saying what both sides changed, then **Keep this computer's** and **Keep the repository's**, each with
+the value it keeps, and what it was before when there was an earlier value. Choose a side for each
+conflict, or for a whole section or every conflict at once; Apply needs every conflict decided. Once
+something is chosen, **Cancel sync** asks you to confirm. Only
 changes both sides made differently are asked about; everything else, including what Sync from
 source remembers about earlier syncs, is merged automatically.
 
-![Project merge review: each conflict as a sentence, with the value each choice keeps](images/light/project-merge-review.png)
+![Project merge review: conflicts in sections by kind, each with the value each choice keeps](images/light/project-merge-review.png)
 
 Deletions made on this computer are approved before sync removes them from the shared repository. The
 dialog starts with the totals, then lists what each Tracker loses in a section that folds away. A large
@@ -374,27 +376,36 @@ The schema editor shows the schema's changes since they were last pushed. **Push
 a dialog with one review for every Tracker made from the schema. Each Tracker entity stays linked to its schema
 entity by ID, and the push compares three states: the schema now, the schema as each Tracker last took
 it, and the Tracker. It lists every change the schema made that a Tracker doesn't have yet, and
-nothing is chosen for you: for each change, **Use schema** brings it into the Tracker and **Keep
-tracker** declines it. A change the Tracker made itself too is marked. Changes only the Tracker made
-are never offered.
+nothing is chosen for you: for each change, **Apply** brings it into the Tracker and **Skip** declines
+it (hover over either to see exactly what it does). A change the Tracker made itself too is marked.
+Changes only the Tracker made are never offered.
+
+The review is laid out like the schema import's. Each Tracker with changes is a block of its own,
+open at first and foldable, with its changes in sections: removed entities, renamed and regrouped
+entities, changed dependencies (with what the entity depends on in the Tracker and in the schema, so
+they can be compared) and new entities. Trackers that already have every change are folded away
+together under **Already up to date**.
 
 - A change you leave undecided isn't pushed now and is offered again next time. A Tracker with
   nothing decided is skipped, so whoever looks after that Tracker can push its changes later.
-- Each Tracker has **Use schema for all**, **Keep tracker for all** and **Decide later**; the same
-  choices for every Tracker are above the list.
+- Each section and each Tracker has **Apply all** and **Skip all**, and each Tracker has **Decide
+  later**; Apply all and Skip all for every Tracker are above the list.
+- Once something is decided, **Cancel** asks you to confirm, so choices aren't lost by accident.
 - An entity added to the schema is added as Not started. If the Tracker already has an entity with
   that name that isn't linked yet, you can link it instead; the next push then offers any difference.
   A declined addition isn't offered again until the schema changes that entity.
 - If an existing entity gains a dependency on an entity being added or linked, the review offers
   both choices. To push the dependency, accept both changes for that Tracker.
 - An entity removed from the schema is archived in the Tracker, so its progress can be restored; Keep
-  tracker leaves it as the Tracker's own entity.
+  Skip leaves it as the Tracker's own entity.
 - A declined change isn't asked about again until the schema changes the same thing again.
 - A push never changes statuses, notes, developers, priorities, due dates or Filter active.
 - A push is refused, and changes nothing, if the schema or a Tracker changed after the review
   opened. Open the review again.
 
-![Push review: each change to decide per Tracker, or leave for later](images/light/schema-push.png)
+![Push review: each Tracker's changes in sections, to apply, skip or leave for later](images/light/schema-push.png)
+
+![Push review further down: changed dependencies compared, a new entity, and the Trackers already up to date](images/light/schema-push-sections.png)
 
 A Tracker card's **…** menu has **Detach from schema**. A detached Tracker keeps everything it has,
 but schema changes no longer reach it, and it can't be attached again. Pushes are off while a schema

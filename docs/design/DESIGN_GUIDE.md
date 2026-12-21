@@ -242,13 +242,18 @@ Destructive actions require confirmation where the workflow already calls for it
   changes); a button only opens another view. Tables use `EntityTrackerDataGridStyle`, and every text
   column centres its text in the row (`CenteredCellTextStyle`). A list that chooses what a page shows,
   such as Settings' categories, uses `NavigationListItemStyle`: the sidebar's selected look.
-- Reviews of changes (Push to trackers, merge review, schema import) share one layout: a summary of
-  what is decided with the "for all" actions beside it, then a card per item, each difference as a
-  sentence (`ReviewSentenceTextStyle`) and its choices under it (`ReviewChoiceStyle`), each choice
-  saying what it keeps. Push may leave items undecided; a merge and an import need every change
-  decided. An import groups its cards in sections (removed entities, changed dependencies, new
-  entities), each with its own Apply all and Skip all; a choice another choice decides is shown
-  disabled with the reason under it, and unchanged entities sit in a collapsed `Expander`.
+- Reviews of changes (schema import, Push to trackers, merge review) share one layout: a summary of
+  what is decided with the "for all" actions beside it, then sections by kind of change
+  (`ReviewSectionStyle`, `ReviewSectionHeaderStyle`, `ReviewSectionDescriptionTextStyle`): removals
+  first, then changes, then additions, each with its own "for all". A section holds a card per item
+  (`ReviewItemCardStyle`), each difference as a sentence (`ReviewSentenceTextStyle`) and its choices
+  under it (`ReviewChoiceStyle`); a card of changed dependencies first shows what each side depends on
+  (`ReviewComparisonTextStyle`), marking what is removed and added. What needs no decision sits in a
+  collapsed `Expander`. Once anything is decided, Cancel asks to confirm, with both labels in one cell
+  so the button keeps its width. Push may leave items undecided; a merge and an import need every
+  change decided. Import and push say Apply and Skip; a merge, choosing between two versions, says
+  Keep this computer's and Keep the repository's. In an import a choice another choice decides is
+  shown disabled with the reason under it.
 - More actions: "…" on cards and page headers and "⋮" on table rows open the native menu (`ContextMenu`
   through `ActionMenu.Open`). Recycle is coral in that menu (`DangerMenuItemStyle`). A label doesn't repeat
   what the card already says: **Rename**, **Recycle**. Export is a popup because it says what will be
@@ -274,10 +279,13 @@ Destructive actions require confirmation where the workflow already calls for it
   Between the heading and the tabs, a card says whether the schema's Trackers are up to date; when
   they aren't, it expands to list the unpushed changes, with Push to trackers at its right. The push
   review is a Large dialog over the open schema: what a push does on one line, that a push never changes progress fields
-  on a quieter line of its own, then one card per Tracker. A card lists each change with Use schema
-  and Keep tracker radio buttons, neither preselected, says how many are decided, and has Use schema
-  for all, Keep tracker for all and Decide later; the same choices for every Tracker sit above the
-  cards. Undecided changes are left for a later push. A dependency on an entity being added or
+  on a quieter line of its own, then a card per Tracker with changes, holding an `Expander` that starts
+  open: its header names the Tracker and says how many are decided, and Apply all, Skip all and
+  Decide later sit beside it, outside the header so they don't fold it. Inside are the import's
+  sections (removed entities, renamed and regrouped, changed dependencies, new entities), each change
+  with Apply and Skip, neither preselected, whose tooltips say exactly what each does. Apply all and
+  Skip all for every Tracker sit above the cards, and up-to-date Trackers are folded into one
+  "Already up to date" `Expander` below them. Undecided changes are left for a later push. A dependency on an entity being added or
   linked has its own choice and says that the target must also be accepted in the same push.
 - Informational overlays use a translucent Dark Green scrim. Focused catalog-management dialogs
   use the stronger scrim semantic so background content cannot compete with the active form.

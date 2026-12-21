@@ -1,28 +1,53 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows.Input;
+
 using EntityTracker.Application.GitSync;
 using EntityTracker.Domain.Collaboration;
+using EntityTracker.Wpf.Commands;
 
 namespace EntityTracker.Wpf.ViewModels;
 
+/// <summary>
+/// The merge review a sync asks for, laid out as the import review: the conflicts in sections by kind, each
+/// with a "for all" for both sides, and a card per conflict. Every conflict needs a choice before the merge
+/// applies, and Cancel sync asks twice once anything is chosen.
+/// </summary>
 public sealed class ProjectMergeReviewViewModel : INotifyPropertyChanged
 {
+    private bool _isConfirmingCancel;
+
     public ProjectMergeReviewViewModel(IReadOnlyList<ProjectMergeConflict> conflicts)
     {
         Rows = new ObservableCollection<ProjectMergeChoiceRow>(conflicts.Select(c =>
         {
             ProjectMergeChoiceRow row = new(c);
-            row.PropertyChanged += (_, _) =>
+            row.PropertyChanged += (_, e) =>
             {
+                if (e.PropertyName != nameof(ProjectMergeChoiceRow.Choice)) return;
+                IsConfirmingCancel = false;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AllResolved)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Summary)));
             };
             return row;
         }));
+        Sections = new[]
+            {
+                Section("Deleted on one side", "One side deleted these and the other changed them.",
+                    static kind => kind == ProjectConflictKind.Deletion),
+                Section("Changed on both sides", "This computer and the repository both changed these.",
+                    static kind => kind is not (ProjectConflictKind.Deletion or ProjectConflictKind.Addition)),
+                Section("Added on both sides", "This computer and the repository each added these differently.",
+                    static kind => kind == ProjectConflictKind.Addition)
+            }
+            .Where(static section => section.Rows.Count > 0).ToArray();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<ProjectMergeChoiceRow> Rows { get; }
+
+    /// <summary>The conflicts by kind, leaving out kinds without any.</summary>
+    public IReadOnlyList<ProjectMergeSection> Sections { get; }
     public bool AllResolved => Rows.All(r => r.Choice is not null);
 
     /// <summary>How many conflicts are decided; unlike a push, the merge needs every one.</summary>
@@ -38,14 +63,62 @@ public sealed class ProjectMergeReviewViewModel : INotifyPropertyChanged
         }
     }
 
-    public void ChooseAll(MergeSide side)
+    public bool IsConfirmingCancel
     {
-        foreach (ProjectMergeChoiceRow row in Rows) row.Choice = side;
+        get => _isConfirmingCancel;
+        private set
+        {
+            if (_isConfirmingCancel == value) return;
+            _isConfirmingCancel = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsConfirmingCancel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CancelLabel)));
+        }
     }
+
+    public string CancelLabel => IsConfirmingCancel ? "Confirm cancel" : "Cancel sync";
+    public string CancelWarning => "The sync stops and nothing is merged.";
+
+    /// <summary>
+    /// Whether Cancel sync may close the review now: at once while nothing is chosen, otherwise on the second
+    /// Cancel, the first asking to confirm.
+    /// </summary>
+    public bool RequestCancel()
+    {
+        if (IsConfirmingCancel || Rows.All(static row => row.Choice is null)) return true;
+        IsConfirmingCancel = true;
+        return false;
+    }
+
+    public void ChooseAll(MergeSide side) => ChooseAll(Rows, side);
 
     public IReadOnlyDictionary<string, MergeSide> Decisions() =>
         !AllResolved ? throw new InvalidOperationException("Resolve every conflict first.") :
         Rows.ToDictionary(r => r.Conflict.Path, r => r.Choice!.Value);
+
+    private static void ChooseAll(IEnumerable<ProjectMergeChoiceRow> rows, MergeSide side)
+    {
+        foreach (ProjectMergeChoiceRow row in rows) row.Choice = side;
+    }
+
+    private ProjectMergeSection Section(string title, string description, Func<ProjectConflictKind, bool> include)
+    {
+        ProjectMergeChoiceRow[] rows = Rows.Where(row => include(row.Conflict.Kind)).ToArray();
+        return new ProjectMergeSection(title, description, rows,
+            new RelayCommand(() => ChooseAll(rows, MergeSide.Local)),
+            new RelayCommand(() => ChooseAll(rows, MergeSide.Remote)));
+    }
+}
+
+/// <summary>A section of the merge review, with a "for all" for each side.</summary>
+public sealed record ProjectMergeSection(
+    string Title,
+    string Description,
+    IReadOnlyList<ProjectMergeChoiceRow> Rows,
+    ICommand KeepLocalForAllCommand,
+    ICommand KeepRemoteForAllCommand)
+{
+    public string KeepLocalForAllAutomationName => $"Keep this computer's version of every conflict in {Title}";
+    public string KeepRemoteForAllAutomationName => $"Keep the repository's version of every conflict in {Title}";
 }
 
 public sealed class ProjectMergeChoiceRow(ProjectMergeConflict conflict) : INotifyPropertyChanged

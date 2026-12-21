@@ -25,5 +25,9 @@ public partial class ProjectMergeReviewDialog : UserControl
         if (Review is { AllResolved: true } review) Dialogs!.AnswerMergeReview(review.Decisions());
     }
 
-    private void OnCancel(object? sender, EventArgs e) => Dialogs?.AnswerMergeReview(null);
+    /// <summary>Cancels the sync; once a conflict is chosen, the first Cancel asks to confirm.</summary>
+    private void OnCancel(object? sender, EventArgs e)
+    {
+        if (Review?.RequestCancel() != false) Dialogs?.AnswerMergeReview(null);
+    }
 }

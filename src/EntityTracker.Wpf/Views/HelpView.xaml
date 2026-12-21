@@ -150,7 +150,7 @@
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Create or update a Tracker from a schema" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="In Create tracker, choose From schema. Later, open the schema and choose Push to trackers. For each change, choose Use schema or Keep tracker, or leave it undecided for a later push. To make a Tracker independent, choose Detach from schema from its card menu." />
+                           Text="In Create tracker, choose From schema. Later, open the schema and choose Push to trackers. Each tracker's changes are in sections, as in an import: for each change, choose Apply or Skip, or leave it undecided for a later push. To make a Tracker independent, choose Detach from schema from its card menu." />
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Convert a Tracker used as a copy source" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
