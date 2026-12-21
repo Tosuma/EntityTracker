@@ -8,7 +8,7 @@ using EntityTracker from source.
 - Windows 10 or Windows 11
 - PowerShell
 - Git
-- The .NET SDK version selected by [`global.json`](../global.json), currently `10.0.400`. When you
+- The .NET SDK version selected by [`global.json`](../global.json), currently `10.0.405`. When you
   change it, set `FetchSdkVersion` in `scripts/Install-Common.ps1` to the same version, so the
   installer fetches with the image it then builds with; `Test-DockerInstall.ps1` fails until they
   match
