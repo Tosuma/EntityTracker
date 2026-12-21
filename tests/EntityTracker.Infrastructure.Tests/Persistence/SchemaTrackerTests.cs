@@ -132,6 +132,28 @@ public sealed class SchemaTrackerTests
     }
 
     [Fact]
+    public async Task Review_ComparesWhatAnEntityDependsOnInTheTrackerAndInTheSchema()
+    {
+        await using TemporarySqliteFile file = new();
+        Fixture fixture = await Fixture.CreateAsync(file);
+        Schema schema = await fixture.SchemaAsync("Model",
+            ("Order", "", ["Customer", "Address"]), ("Product", "", []));
+        await fixture.Trackers.CreateTrackerAsync(schema.Id, "Team A");
+        SchemaContent content = await fixture.Editing.GetContentAsync(schema.Id);
+        Assert.True((await fixture.Editing.SaveEntityAsync(schema.Id, new SchemaEntityEdit(
+            content.Entities.Single(e => e.Name == "Order").Id, "Order", "", ["Address", "Product"]))).Succeeded);
+
+        SchemaPushReview review = await fixture.Trackers.ReviewPushAsync(schema.Id);
+
+        // Only the dependencies the push offers to change are marked; the one both sides have isn't.
+        SchemaPushDependencyComparison comparison = Assert.Single(Assert.Single(review.Trackers).DependencyComparisons);
+        Assert.Equal([new SchemaImportDependencyName("Address", false), new SchemaImportDependencyName("Customer", true)],
+            comparison.InTracker);
+        Assert.Equal([new SchemaImportDependencyName("Address", false), new SchemaImportDependencyName("Product", true)],
+            comparison.InSchema);
+    }
+
+    [Fact]
     public async Task Push_ArchivesRemovedEntitiesLinksByNameAndRemembersDeclinedAdditions()
     {
         await using TemporarySqliteFile file = new();
@@ -170,6 +192,11 @@ public sealed class SchemaTrackerTests
         Change(SchemaPushChangeKind.Added, "Refund").Choice = SchemaPushChoice.Tracker;
         // Order's dependency on Customer stays undecided.
         Assert.Null(Change(SchemaPushChangeKind.DependencyRemoved, "Order").Choice);
+        // Order's card compares what it depends on in the tracker and in the schema.
+        SchemaPushDependencyComparison comparison = Assert.Single(Assert.Single(review.Trackers).DependencyComparisons);
+        Assert.Equal(content.Entities.Single(e => e.Name == "Order").Id, comparison.SchemaEntityId);
+        Assert.Equal([new SchemaImportDependencyName("Customer", true)], comparison.InTracker);
+        Assert.Empty(comparison.InSchema);
         await fixture.Trackers.ApplyPushAsync(review);
 
         TrackedEntity[] entities = await fixture.EntitiesAsync(tracker.Id);

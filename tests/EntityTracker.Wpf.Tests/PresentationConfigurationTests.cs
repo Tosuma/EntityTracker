@@ -964,8 +964,7 @@ public sealed class PresentationConfigurationTests
         [
             ("ProjectSchemasView.xaml",
             [
-                "Change.DescriptionText", "Change.UseSchemaText", "Change.KeepTrackerText",
-                "SentenceText", "LabelText", "LockReasonText"
+                "SentenceText", "InTrackerText", "InSchemaText", "LabelText", "LockReasonText"
             ]),
             ("TrackerWorkspaceView.xaml", ["Editor.ArchiveConfirmationText", "Editor.PurgeConfirmationText"])
         ];
@@ -2212,6 +2211,7 @@ public sealed class PresentationConfigurationTests
     [InlineData("Views", "TrackerWorkspaceView.xaml", "Permanently delete", "CancelPurgeButton")]
     [InlineData("Views", "OutboundDeletionApprovalDialog.xaml", "Approve deletion", "CancelButton")]
     [InlineData("Views", "ProjectMergeReviewDialog.xaml", "Apply choices", "CancelButton")]
+    [InlineData("Views", "ProjectSchemasView.xaml", "Push", "SchemaPushCancelButton")]
     [InlineData("Views", "ProjectDevelopersView.xaml", "_Retire developer", "CancelRetirementButton")]
     public void DialogFooters_PutTheCommitFirstAndAPlainCancelLast(string folder, string file, string commit, string cancelName)
     {
@@ -2525,14 +2525,25 @@ public sealed class PresentationConfigurationTests
         Assert.True(ZIndex("SchemaPushReview") > ZIndex("SchemaEntityDetailsPane"));
         Assert.True(ZIndex("SchemaEntityDialog") > ZIndex("SchemaPushReview"));
         Assert.Equal("{Binding ApplyCommand}", (string?)Named(schemas, "ApplyPushButton").Attribute("Command"));
-        Assert.Contains(review.Descendants(), element =>
-            (string?)element.Attribute("Command") == "{Binding UseSchemaForAllCommand}");
-        Assert.Contains(review.Descendants(), element =>
-            (string?)element.Attribute("Command") == "{Binding KeepTrackersForAllCommand}");
-        // Each tracker can take or decline all its changes, or be left for later; the untouched fields are a
-        // line of their own.
+        // As the import review: Apply all and Skip all for everything, for each tracker and for each section;
+        // each tracker folds, can be left for later, and holds its changes in sections as Apply/Skip pairs.
+        Assert.Equal(3, review.Descendants().Count(element =>
+            (string?)element.Attribute("Command") == "{Binding ApplyAllCommand}"));
+        Assert.Equal(3, review.Descendants().Count(element =>
+            (string?)element.Attribute("Command") == "{Binding SkipAllCommand}"));
         Assert.Contains(review.Descendants(), element =>
             (string?)element.Attribute("Command") == "{Binding DecideLaterCommand}");
+        Assert.Equal("{Binding IsExpanded, Mode=TwoWay}", (string?)Named(schemas, "SchemaPushTracker").Attribute("IsExpanded"));
+        Assert.Equal("{Binding Sections}", (string?)Named(schemas, "SchemaPushSections").Attribute("ItemsSource"));
+        Assert.Equal(["{Binding IsApplied, Mode=TwoWay}", "{Binding IsSkipped, Mode=TwoWay}"], Named(schemas, "SchemaPushSections")
+            .Descendants().Where(static element => element.Name.LocalName == "RadioButton")
+            .Select(static element => (string?)element.Attribute("IsChecked")));
+        Assert.Equal("{Binding HasComparison, Converter={StaticResource BooleanToVisibilityConverter}}",
+            (string?)Named(schemas, "SchemaPushComparison").Attribute("Visibility"));
+        // Up-to-date trackers are folded away together; Cancel asks to confirm, keeping its width.
+        Assert.Equal("{Binding UpToDateHeader}", (string?)Named(schemas, "SchemaPushUpToDate").Attribute("Header"));
+        Assert.Equal("{Binding CancelLabel}", (string?)Named(schemas, "SchemaPushCancelButton").Attribute("AutomationProperties.Name"));
+        // The untouched fields are a line of their own.
         Assert.Equal("A push never changes statuses, notes, developers, priorities, due dates or Filter active.",
             (string?)Named(schemas, "SchemaPushUntouched").Attribute("Text"));
     }

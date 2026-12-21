@@ -91,7 +91,10 @@ public sealed class SchemaTrackerService(
         {
             (Tracker tracker, string fingerprint, TrackerSchemaLink current, TrackerPushOutcome outcome) =
                 await PlanAsync(content, link.TrackerId, SchemaPushPlanner.Undecided, cancellationToken);
-            plans.Add(new TrackerPushPlan(tracker, fingerprint, outcome.Changes, !SameLink(current, outcome.Link)));
+            plans.Add(new TrackerPushPlan(tracker, fingerprint, outcome.Changes, !SameLink(current, outcome.Link))
+            {
+                DependencyComparisons = outcome.DependencyComparisons
+            });
         }
         if (schemaFingerprint != await linkStore.FingerprintSchemaAsync(schemaId, cancellationToken))
             throw new InvalidOperationException("The schema changed while the review was loading. Open it again.");
@@ -107,7 +110,7 @@ public sealed class SchemaTrackerService(
     {
         ArgumentNullException.ThrowIfNull(review);
         if (!review.CanApply)
-            throw new InvalidOperationException("Choose Use schema or Keep tracker for at least one change before pushing.");
+            throw new InvalidOperationException("Choose Apply or Skip for at least one change before pushing.");
         SchemaId schemaId = review.Schema.Schema.Id;
         await RequireActiveSchemaAsync(schemaId, cancellationToken);
         List<TrackerPushCommit> commits = [];

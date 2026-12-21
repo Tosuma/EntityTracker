@@ -170,7 +170,8 @@ Likely domain concepts include:
   Tracker it never holds a placeholder
 - schema link: a Tracker made from a schema links each of its entities to a schema entity by ID, and
   keeps a baseline, the schema as it was when last pushed; a push is a three-way comparison of the
-  schema, the baseline and the Tracker (`SchemaPushPlanner`)
+  schema, the baseline and the Tracker (`SchemaPushPlanner`); for each entity with offered dependency
+  changes it also compares what the entity depends on in the Tracker and in the schema, for the review
 - schema naming style: how the names a schema gains are spelled (`EntityNamingStyles`); existing
   names are never respelled
 - schema import: a CSV or Excel file planned against a schema as a set of changes, each decided Apply

@@ -358,9 +358,10 @@
         </Setter>
     </Style>
 
-    <!-- The layout every review of changes shares (Push to trackers, merge review): a summary of what is
-         decided with "for all" actions beside it, then one card per item, each difference as a sentence
-         and its choices under it. -->
+    <!-- The layout every review of changes shares (schema import, Push to trackers, merge review): a summary
+         of what is decided with "for all" actions beside it, then sections by kind of change, each with a
+         title, a description and its own "for all" actions, holding one card per item: each difference as a
+         sentence with its choices under it, and for changed dependencies what each side depends on. -->
     <Style x:Key="ReviewSummaryTextStyle" TargetType="{x:Type TextBlock}">
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -377,6 +378,22 @@
     </Style>
     <Style x:Key="ReviewChoiceStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource {x:Type RadioButton}}">
         <Setter Property="Margin" Value="0,4,18,0" />
+    </Style>
+    <Style x:Key="ReviewSectionStyle" TargetType="{x:Type StackPanel}">
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style x:Key="ReviewSectionHeaderStyle" TargetType="{x:Type DockPanel}">
+        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style x:Key="ReviewSectionDescriptionTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Margin" Value="0,2,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    </Style>
+    <Style x:Key="ReviewComparisonTextStyle" TargetType="{x:Type controls:EntityNameTextBlock}">
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
     </Style>
 
     <!-- The first part of a page heading breadcrumb ("Project › Developers"): the parent page as a link
