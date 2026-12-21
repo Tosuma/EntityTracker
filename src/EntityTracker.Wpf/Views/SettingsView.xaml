@@ -326,7 +326,7 @@
                                                Text="{Binding AppVersion}" />
                                 </StackPanel>
                             </DockPanel>
-                            <!-- A newer minor or patch version (a major one is required and has its own overlay). -->
+                            <!-- A newer release that is only offered (a required one has its own overlay). -->
                             <DockPanel x:Name="AboutUpdate" Margin="0,10,0,0"
                                        Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <!-- "Update after sync" while a Project sync runs: the update then waits for it. -->

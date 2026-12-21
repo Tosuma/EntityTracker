@@ -35,6 +35,10 @@ permission to merge it, and permission for one pull request does not cover anoth
 is the fix pull request that `merge-and-release` opens when `main` fails after a merge the user asked
 for.
 
+Marking a release **required** (`New-AppRelease.ps1 -Required` or `Set-AppReleaseRequired.ps1`)
+forces every installed app below it to update, so it needs the user's say-so too, for that release.
+Permission to release is not permission to make the release required.
+
 ## Working in the repository
 
 - **Verification.** Before opening a pull request, run the required commands:

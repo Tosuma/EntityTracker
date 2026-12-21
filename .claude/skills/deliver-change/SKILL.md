@@ -76,6 +76,9 @@ git switch -c <issue#>-<short-slug>        # e.g. 113-agent-workflow-skills
    - deviations from the issue or plan;
    - the tests added and the verification results;
    - a note on the screenshots;
+   - when the change fixes a security problem (a .NET or package update with security fixes counts)
+     or a bug that can lose or corrupt data or break Project sync, a line saying it should ship as a
+     **required** release, and why (`docs/DEVELOPMENT.md`, "Is the release required?");
    - `Closes #<issue>`;
    - the session's pull-request attribution line.
 

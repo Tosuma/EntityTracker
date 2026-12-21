@@ -75,12 +75,21 @@ Keep the merge commit SHA, and don't delete the branch.
      step).
    - **Minor:** something new, nothing forced.
    - **Patch:** nothing new: fixes, wording, colours, layout, performance.
-2. **Write the message** for users, in the style of earlier tags (`git tag -n9 <latest-tag>`). The app shows
+2. **Decide whether it's required** with the rule in `docs/DEVELOPMENT.md` ("Is the release
+   required?"). This is separate from the bump:
+   - **Required:** a security fix (a .NET or package update with security fixes counts) or a fix for a
+     bug that can lose or corrupt data or break Project sync for colleagues. A major release is
+     required anyway and needs no mark.
+   - Required forces every installed app to update, so **ask the user** before releasing with
+     `-Required`, unless they already said this release is required. Say which rule applies.
+   - When it's required, pass `-Required` in step 4 and start the message with why the update is
+     required.
+3. **Write the message** for users, in the style of earlier tags (`git tag -n9 <latest-tag>`). The app shows
    it as the changelog (**What's new** in Settings › About, on the required-update screen and in the update
    notices), so write it for someone reading it there:
    - Start with a short headline sentence, then say what changed and where to find it.
    - Leave out code, internal names and pull-request numbers.
-3. **Tag from a clean `main`.** The release script refuses a working tree with untracked files, and
+4. **Tag from a clean `main`.** The release script refuses a working tree with untracked files, and
    the user may keep untracked files locally (`docs/review/`, …). Never delete or commit those.
    - If `git status --porcelain` is empty on an up-to-date `main` in the main checkout, tag there.
    - Otherwise, tag from the worktree `.worktrees/release` inside the repository, never from a folder
@@ -89,22 +98,25 @@ Keep the merge commit SHA, and don't delete the branch.
    ```powershell
    git worktree add .worktrees/release main      # or reuse it, then: git -C .worktrees/release pull --ff-only
    Set-Location .worktrees/release
-   .\scripts\New-AppRelease.ps1 -Bump <Major|Minor|Patch> -Message "<message>" -MainCiPassed
+   .\scripts\New-AppRelease.ps1 -Bump <Major|Minor|Patch> -Message "<message>" -MainCiPassed [-Required]
    ```
 
    The script reads the latest tag from `origin`, creates the next `app-vX.Y.Z` and pushes only that
-   tag. Never move or reuse a pushed tag.
-4. **Wait for the tag's CI:** `gh run list --branch app-vX.Y.Z`. **Build and test** and **Build in
+   tag, plus its `app-required-vX.Y.Z` marker with `-Required`. Never move or reuse a pushed tag.
+5. **Wait for the tag's CI:** `gh run list --branch app-vX.Y.Z`. **Build and test** and **Build in
    Docker as the installer does** must pass. If either fails, report the failure because installed
    apps can already see the tag.
-5. Remove the worktree, if you made one, when the series is finished (`git worktree remove .worktrees/release`).
+6. Remove the worktree, if you made one, when the series is finished (`git worktree remove .worktrees/release`).
 
 ## 5. Close out
 
 - **Issues:** `Closes #N` links have not auto-closed issues in this repository. Check them with
   `gh issue view <N> --json state`, and close any still open:
   `gh issue close <N> --reason completed --comment "Done in #<PR>, released in app-vX.Y.Z."`.
-- **Report:** the pull request, merge SHA, main and tag CI results, the tag, the bump and why, and the
-  release message.
+- **Report:** the pull request, merge SHA, main and tag CI results, the tag, the bump and why, whether
+  it's required and why, and the release message.
+- **A problem found in a published release** (a security issue, data loss): propose a fix released
+  with `-Required`, so installed apps update straight to the fix. Mark an existing release with
+  `scripts/Set-AppReleaseRequired.ps1 -Tag app-vX.Y.Z` only when the user asks for that release.
 - **Next pull request:** for a stack, continue with the next one (retarget, update, wait for CI, merge,
   …).

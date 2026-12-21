@@ -8,7 +8,11 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$Message,
 
-    [switch]$MainCiPassed
+    [switch]$MainCiPassed,
+
+    # Marks the release required: installed apps below it must update before they continue. See
+    # docs/DEVELOPMENT.md, "Is the release required?". A major release is required without it.
+    [switch]$Required
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,4 +106,20 @@ try {
     throw "Could not push $tag. The local tag remains. Inspect the failure, then retry with: git push origin refs/tags/${tag}:refs/tags/${tag}`n$($_.Exception.Message)"
 }
 
-Write-Host "Published $tag. Check its GitHub Actions run before announcing the release."
+Write-Host "Published $tag."
+
+if ($Required) {
+    if ($Bump -eq 'Major') {
+        Write-Host 'A major release is already required; the required marker is added anyway.'
+    }
+    $marker = "app-required-v$next"
+    Invoke-Git -Arguments @('tag', $marker, $head) | Out-Null
+    try {
+        Invoke-Git -Arguments @('push', 'origin', "refs/tags/${marker}:refs/tags/${marker}") | Out-Null
+    } catch {
+        throw "$tag is published, but its required marker could not be pushed. Retry with: git push origin refs/tags/${marker}:refs/tags/${marker}`n$($_.Exception.Message)"
+    }
+    Write-Host "Marked $tag required ($marker)."
+}
+
+Write-Host "Check the GitHub Actions run of $tag before announcing the release."

@@ -764,8 +764,9 @@ See the [getting started guide](docs/GETTING_STARTED.md) for prerequisites, one-
 installation, updates, and first steps. Colleagues build approved release tags on their own
 computers; the app checks for updates and guides them through rebuilding when one arrives.
 
-A new **major** version is required: Project sync pauses and the workspace asks you to close and
-update. A new minor or patch version is only offered: a notification says it is available, with
+A new **major** version, or a release marked **required** (for example a security fix), is required:
+Project sync pauses and the workspace asks you to close and update. Any other new version is only
+offered: a notification says it is available, with
 **Update**, Settings and its **About** category show a dot until it is installed, and **Settings ›
 About** has **Update** too.
 Updating syncs your changes first, as closing does. While a Project sync is running, the button reads
