@@ -11,7 +11,8 @@ using EntityTracker from source.
 - The .NET SDK version selected by [`global.json`](../global.json), currently `10.0.405`. When you
   change it, set `FetchSdkVersion` in `scripts/Install-Common.ps1` to the same version, so the
   installer fetches with the image it then builds with; `Test-DockerInstall.ps1` fails until they
-  match
+  match. The `update-dependencies` agent skill (`.agents/skills/update-dependencies`) checks the SDK,
+  the NuGet packages and CI's actions, and updates every place that pins them.
 
 Visual Studio is optional. All required workflows are available from PowerShell and the .NET CLI.
 

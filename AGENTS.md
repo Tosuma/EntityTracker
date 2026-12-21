@@ -26,6 +26,7 @@ Before changing code, read `CONTRIBUTING.md`, `docs/DEVELOPMENT.md` and
 | `ui-review` (`.agents/skills/ui-review/SKILL.md`) | The user asks for a UI, UX, design, consistency, accessibility or navigation review. Assessment only: it writes one new report under `docs/review/` and changes nothing else. |
 | `deliver-change` (`.agents/skills/deliver-change/SKILL.md`) | The user asks to implement an issue, fix or add something, or "make a PR". It goes from the issue to a pull request with green CI, then stops. |
 | `merge-and-release` (`.agents/skills/merge-and-release/SKILL.md`) | The user asks to merge a pull request or to release, or asked for that together with a change ("… and merge it when done"). |
+| `update-dependencies` (`.agents/skills/update-dependencies/SKILL.md`) | The user asks to update packages or dependencies, whether .NET is the latest, or for outdated or vulnerable packages. It updates the .NET SDK, NuGet packages and CI actions within their majors, asks about new majors, and stops at a green pull request. |
 
 ## Merging and releasing need the user's say-so
 
