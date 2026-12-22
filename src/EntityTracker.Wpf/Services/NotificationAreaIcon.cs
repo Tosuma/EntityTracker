@@ -39,6 +39,7 @@ public sealed class NotificationAreaIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _projectDashboard;
     private readonly Forms.ToolStripMenuItem _overview;
     private readonly Forms.ToolStripMenuItem _update;
+    private readonly Forms.ToolStripMenuItem _exit;
     private Drawing.Icon? _iconImage;
     private readonly Drawing.Icon _plainIcon;
     // The icon with the update dot, made the first time an update is waiting.
@@ -63,6 +64,7 @@ public sealed class NotificationAreaIcon : IDisposable
             () => Run(_actions.OpenProjectDashboard, "Project dashboard"));
         _overview = Item(NotificationAreaMenuModel.OverviewText, () => Run(_actions.OpenOverview, "Overview"));
         _update = Item(NotificationAreaMenuModel.CheckForUpdatesText, OnUpdateClicked);
+        _exit = Item(NotificationAreaMenuModel.ExitText, _actions.Exit);
         Forms.ToolStripMenuItem open = Item(NotificationAreaMenuModel.OpenText, _actions.Open);
         open.Font = new Drawing.Font(_menu.Font, Drawing.FontStyle.Bold);
         _menu.Items.AddRange(
@@ -81,7 +83,7 @@ public sealed class NotificationAreaIcon : IDisposable
             Item(NotificationAreaMenuModel.OpenDataFolderText, _actions.OpenDataFolder),
             Item(NotificationAreaMenuModel.OpenLogFolderText, _actions.OpenLogFolder),
             new Forms.ToolStripSeparator(),
-            Item(NotificationAreaMenuModel.ExitText, _actions.Exit)
+            _exit
         ]);
         _menu.Opening += (_, _) => Refresh();
         _menu.ItemClicked += (_, e) => _keepOpen = e.ClickedItem == _update && _state?.HasUpdate != true;
@@ -158,6 +160,7 @@ public sealed class NotificationAreaIcon : IDisposable
         _syncNow.Enabled = state.CanSyncNow;
         _projectDashboard.Enabled = state.CanOpenProjectDashboard;
         _overview.Enabled = state.CanOpenOverview;
+        _exit.Text = state.ExitText;
         _update.Text = state.UpdateText;
         _update.Enabled = state.CanUseUpdate;
         ShowUpdateBadge(state.HasUpdate);

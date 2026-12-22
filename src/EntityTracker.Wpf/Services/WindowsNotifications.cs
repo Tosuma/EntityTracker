@@ -22,6 +22,11 @@ public sealed record WindowsNotice(string Title, string Message, string ActionTe
         : new($"EntityTracker {version} is available",
             "Install it now, or later from Settings › About.",
             "Install update", StaysUntilDismissed: false);
+
+    /// <summary>Exit was chosen with the window hidden, and syncing the changes first is taking a while.</summary>
+    public static WindowsNotice SyncingBeforeExit { get; } = new("Syncing before EntityTracker exits",
+        "EntityTracker exits when your changes are synced. If they can't be, it opens to say why.",
+        "Exit without syncing", StaysUntilDismissed: false);
 }
 
 /// <summary>
@@ -40,28 +45,30 @@ public sealed class WindowsNotifications : IDisposable
     private static readonly ILogger Logger = AppLogging.CreateLogger<WindowsNotifications>();
 
     private readonly Action _open;
-    private readonly Action _act;
+    private Action? _act;
     private readonly System.Windows.Threading.Dispatcher _dispatcher;
     private ToastNotifier? _notifier;
     private ToastNotification? _shown;
     private bool _disposed;
 
-    /// <param name="open">Clicking the notification opens the window.</param>
-    /// <param name="act">The notification's button, such as Install update.</param>
-    public WindowsNotifications(Action open, Action act)
+    /// <param name="open">Clicking a notification opens the window.</param>
+    public WindowsNotifications(Action open)
     {
         ArgumentNullException.ThrowIfNull(open);
-        ArgumentNullException.ThrowIfNull(act);
         _open = open;
-        _act = act;
         _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
     }
 
-    /// <summary>Shows a notification in place of the last one. A failure is logged; the app notices still show.</summary>
-    public void Show(WindowsNotice notice)
+    /// <summary>
+    /// Shows a notification in place of the last one; <paramref name="act"/> is its button, such as Install update.
+    /// A failure is logged; the app notices still show.
+    /// </summary>
+    public void Show(WindowsNotice notice, Action act)
     {
         ArgumentNullException.ThrowIfNull(notice);
+        ArgumentNullException.ThrowIfNull(act);
         if (_disposed) return;
+        _act = act;
         try
         {
             _notifier ??= CreateNotifier();
@@ -110,7 +117,7 @@ public sealed class WindowsNotifications : IDisposable
         _dispatcher.BeginInvoke(() =>
         {
             if (_disposed) return;
-            if (arguments == ActionArgument) _act();
+            if (arguments == ActionArgument) _act?.Invoke();
             else _open();
         });
     }

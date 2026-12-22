@@ -17,7 +17,8 @@ public sealed record NotificationAreaStatus(
     DateTimeOffset? LastSyncedUtc,
     string? UpdateVersion,
     bool HasProject,
-    bool HasTracker);
+    bool HasTracker,
+    bool IsExiting = false);
 
 /// <summary>What a check for updates found.</summary>
 public enum UpdateCheckOutcome
@@ -50,7 +51,8 @@ public sealed record NotificationAreaMenuState(
     bool HasUpdate,
     bool CanUseUpdate,
     bool CanOpenProjectDashboard,
-    bool CanOpenOverview);
+    bool CanOpenOverview,
+    string ExitText = NotificationAreaMenuModel.ExitText);
 
 /// <summary>
 /// Works out the notification area menu from the app's state, without any WinForms or WPF types, so it can be
@@ -66,6 +68,8 @@ public static class NotificationAreaMenuModel
     public const string HelpText = "Help";
     public const string CheckForUpdatesText = "Check for updates";
     public const string CheckingForUpdatesText = "Checking for updates";
+    public const string SyncingBeforeExitText = "Syncing before exit";
+    public const string ExitWithoutSyncingText = "Exit without syncing";
     public const string UpToDateText = "EntityTracker is up to date";
     public const string CheckFailedText = "Couldn't check for updates";
     public const string NoUpdatesText = "No updates for this build";
@@ -82,12 +86,13 @@ public static class NotificationAreaMenuModel
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(zone);
         bool hasUpdate = status.UpdateVersion is not null;
-        string toolTip = hasUpdate ? $"{status.WindowTitle} – update available" : status.WindowTitle;
+        string toolTip = status.IsExiting ? $"{status.WindowTitle} – syncing before exit" :
+            hasUpdate ? $"{status.WindowTitle} – update available" : status.WindowTitle;
         if (toolTip.Length > MaxToolTipLength) toolTip = toolTip[..(MaxToolTipLength - 1)] + "…";
         return new NotificationAreaMenuState(
             toolTip,
-            DescribeLastSync(status.IsSyncing, status.LastSyncedUtc, now, zone),
-            !status.IsSyncing,
+            status.IsExiting ? SyncingBeforeExitText : DescribeLastSync(status.IsSyncing, status.LastSyncedUtc, now, zone),
+            !status.IsSyncing && !status.IsExiting,
             hasUpdate ? $"Install update ({status.UpdateVersion})" : updateCheck switch
             {
                 UpdateCheckState.Checking => CheckingForUpdatesText,
@@ -100,7 +105,9 @@ public static class NotificationAreaMenuModel
             // A failed check can be tried again; the other results are information until the menu closes.
             hasUpdate || updateCheck is UpdateCheckState.Idle or UpdateCheckState.Failed,
             status.HasProject,
-            status.HasTracker);
+            status.HasTracker,
+            // Exit was chosen and EntityTracker syncs first: choosing it again exits at once.
+            status.IsExiting ? ExitWithoutSyncingText : ExitText);
     }
 
     /// <summary>What the update item says after a check, while the menu is still open.</summary>

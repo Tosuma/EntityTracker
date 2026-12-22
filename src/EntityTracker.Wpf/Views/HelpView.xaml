@@ -213,7 +213,7 @@
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
                            Text="When an automatic check finds a new version, a Windows notification says so too, even while the window is hidden. A required update's notification stays until you dismiss it. Settings › General turns Windows notifications off; the notices inside EntityTracker are shown either way." />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"
-                           Text="When you exit EntityTracker with pending changes, it tries to sync them. Choose Close without syncing to skip that attempt. If sync fails, the app stays open and explains why." />
+                           Text="When you exit EntityTracker with pending changes, it tries to sync them. Choose Close without syncing to skip that attempt. If sync fails, the app stays open and explains why. Exit in the notification area menu syncs without opening the window; meanwhile the icon says Syncing before exit, and its menu offers Exit without syncing. The window opens only if the changes can't be synced." />
 
                 <TextBlock Style="{StaticResource HelpTaskHeadingStyle}" Text="Recover from a sync problem" />
                 <TextBlock Style="{StaticResource HelpParagraphStyle}"

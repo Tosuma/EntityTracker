@@ -289,14 +289,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The notification area menu's Exit: shows the window, so the closing notice can be seen, then closes as
-    /// closing did before: it syncs first, and stays open to say why when it can't.
+    /// The notification area menu's Exit: closes as closing did before, syncing first, without opening a hidden
+    /// window. The icon says it is syncing meanwhile, and its Exit then reads Exit without syncing. If the
+    /// changes can't be synced, the window opens to say why.
     /// </summary>
     internal void ExitFromNotificationArea()
     {
+        if (IsExitingInBackground)
+        {
+            Logger.LogInformation("Exit without syncing was chosen in the notification area menu.");
+            CloseWithoutSync();
+            return;
+        }
         Logger.LogInformation("Exit was chosen in the notification area menu.");
         _exitRequested = true;
-        ShowFromNotificationArea();
         Close();
     }
 
@@ -366,11 +372,22 @@ public partial class MainWindow : Window
         if (_manualUpdateCheck || WindowsNotifications is null ||
             _viewModel.NotificationArea?.ShowWindowsNotifications == false) return;
         Logger.LogInformation("Announcing {Tag} in a Windows notification.", tag);
-        WindowsNotifications.Show(WindowsNotice.ForUpdate(ShortVersion(tag) ?? tag, _updates.IsRequired));
+        // The button installs an optional update; a required one shows its screen in the window.
+        WindowsNotifications.Show(WindowsNotice.ForUpdate(ShortVersion(tag) ?? tag, _updates.IsRequired),
+            () => _ = InstallUpdateFromNotificationAreaAsync());
     }
+
+    /// <summary>How long an exit from the notification area syncs before a Windows notification says so.</summary>
+    private static readonly TimeSpan SlowExitNoticeDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>Exit was chosen with the window hidden, and EntityTracker is syncing before it exits.</summary>
+    internal bool IsExitingInBackground { get; private set; }
 
     private async Task SyncThenCloseAsync()
     {
+        IsExitingInBackground = !IsVisible;
+        NotificationAreaIcon?.Refresh();
+        if (IsExitingInBackground) _ = AnnounceSlowExitAsync();
         NotificationItem notice = _closingNotice = _viewModel.Notifications.BeginProgress("Closing EntityTracker",
             "Checking for changes that are not synced yet…");
         _viewModel.Notifications.SetAction(notice, "Close without syncing", () =>
@@ -399,6 +416,7 @@ public partial class MainWindow : Window
                 if (problem is not null)
                 {
                     Logger.LogWarning("EntityTracker stayed open: {Problem}", problem);
+                    StopExitingInBackground();
                     _closeWithoutSync = true;
                     _viewModel.Notifications.Complete(notice,
                         $"{problem} EntityTracker stayed open; close it again to close without syncing.",
@@ -415,6 +433,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Logger.LogError(error, "Syncing before closing failed.");
+            StopExitingInBackground();
             _closeWithoutSync = true;
             _viewModel.Notifications.Complete(notice,
                 "Your changes could not be synced before closing. EntityTracker stayed open; close it again to close without syncing.",
@@ -427,6 +446,39 @@ public partial class MainWindow : Window
         }
 
         CloseWithoutSync();
+    }
+
+    /// <summary>
+    /// An exit from the notification area that is still syncing after a minute, longer than a sync usually
+    /// takes, says so in a Windows notification. Before that, the icon's tooltip and menu say it.
+    /// </summary>
+    private async Task AnnounceSlowExitAsync()
+    {
+        try
+        {
+            await Task.Delay(SlowExitNoticeDelay, _closingSync.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Not logged: the exit finished, or was made without syncing, before the notice was due.
+            return;
+        }
+        if (!IsExitingInBackground || WindowsNotifications is null ||
+            _viewModel.NotificationArea?.ShowWindowsNotifications == false) return;
+        WindowsNotifications.Show(WindowsNotice.SyncingBeforeExit, () =>
+        {
+            if (IsExitingInBackground) CloseWithoutSync();
+        });
+    }
+
+    /// <summary>The sync before an exit from the notification area failed: the window opens to say why.</summary>
+    private void StopExitingInBackground()
+    {
+        if (!IsExitingInBackground) return;
+        IsExitingInBackground = false;
+        WindowsNotifications?.Clear();
+        ShowFromNotificationArea();
+        NotificationAreaIcon?.Refresh();
     }
 
     private void CloseWithoutSync()

@@ -314,16 +314,15 @@ public partial class App : System.Windows.Application
                 shell.LastProjectSyncUtc,
                 window.PendingUpdateVersion,
                 shell.SelectedProject is not null,
-                shell.SelectedTracker is not null),
+                shell.SelectedTracker is not null,
+                window.IsExitingInBackground),
             actions, themeService.IsDark)
         {
             IsVisible = setting.IsEnabled
         };
         _notificationArea = icon;
         window.NotificationAreaIcon = icon;
-        // The notification's button installs an optional update; a required one shows its screen in the window.
-        _windowsNotifications = new WindowsNotifications(window.ShowFromNotificationArea,
-            () => _ = window.InstallUpdateFromNotificationAreaAsync());
+        _windowsNotifications = new WindowsNotifications(window.ShowFromNotificationArea);
         window.WindowsNotifications = _windowsNotifications;
         themeService.Applied += (_, _) => icon.ApplyTheme(themeService.IsDark);
         setting.Changed += (_, enabled) =>

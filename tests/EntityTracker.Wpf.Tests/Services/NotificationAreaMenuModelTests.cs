@@ -71,6 +71,29 @@ public sealed class NotificationAreaMenuModelTests
         Assert.Equal(expected, NotificationAreaMenuModel.StateAfter(outcome));
 
     [Fact]
+    public void Build_WhileExitingInTheBackground_SaysSoAndOffersToExitWithoutSyncing()
+    {
+        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(
+            new NotificationAreaStatus("EntityTracker", true, Now.AddMinutes(-5), "1.4.0", true, true, IsExiting: true),
+            Now, TimeZoneInfo.Utc);
+
+        Assert.Equal("EntityTracker – syncing before exit", state.ToolTip);
+        Assert.Equal("Syncing before exit", state.LastSyncedText);
+        Assert.False(state.CanSyncNow);
+        Assert.Equal("Exit without syncing", state.ExitText);
+    }
+
+    [Fact]
+    public void Build_NotExiting_OffersExit()
+    {
+        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(
+            new NotificationAreaStatus("EntityTracker", false, null, null, true, true), Now, TimeZoneInfo.Utc);
+
+        Assert.Equal("Exit", state.ExitText);
+        Assert.True(state.CanSyncNow);
+    }
+
+    [Fact]
     public void Build_WhileSyncing_DisablesSyncNow()
     {
         NotificationAreaMenuState state = NotificationAreaMenuModel.Build(
