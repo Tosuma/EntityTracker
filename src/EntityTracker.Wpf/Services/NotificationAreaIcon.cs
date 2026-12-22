@@ -109,10 +109,30 @@ public sealed class NotificationAreaIcon : IDisposable
     }
 
     /// <summary>Reads the app's state again, for the tooltip and the menu's labels.</summary>
-    public void Refresh()
+    public void Refresh() => Refresh(DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+
+    /// <summary>
+    /// Draws the menu as it looks open, with the item at <paramref name="highlightedIndex"/> under the mouse, as a
+    /// PNG: for the README screenshots, which can't open a real notification area menu. Nothing is shown.
+    /// </summary>
+    internal byte[] RenderMenuPng(DateTimeOffset now, TimeZoneInfo zone, int highlightedIndex)
+    {
+        Refresh(now, zone);
+        _menu.CreateControl();
+        _menu.PerformLayout();
+        _menu.Size = _menu.GetPreferredSize(Drawing.Size.Empty);
+        if (_menu.Items[highlightedIndex] is Forms.ToolStripMenuItem highlighted) highlighted.Select();
+        using Drawing.Bitmap bitmap = new(_menu.Width, _menu.Height);
+        _menu.DrawToBitmap(bitmap, new Drawing.Rectangle(0, 0, _menu.Width, _menu.Height));
+        using System.IO.MemoryStream png = new();
+        bitmap.Save(png, Drawing.Imaging.ImageFormat.Png);
+        return png.ToArray();
+    }
+
+    private void Refresh(DateTimeOffset now, TimeZoneInfo zone)
     {
         if (_disposed) return;
-        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(_readStatus(), DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(_readStatus(), now, zone);
         _icon.Text = state.ToolTip;
         _lastSynced.Text = state.LastSyncedText;
         _syncNow.Enabled = state.CanSyncNow;

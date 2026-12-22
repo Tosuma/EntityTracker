@@ -149,6 +149,28 @@ internal sealed class WpfScreenshotRenderer(Window window, string outputDirector
         }
     }
 
+    /// <summary>
+    /// Saves an image drawn outside the window, such as the notification area menu, on the window's own
+    /// background with a margin around it, so it reads like the app's other captures.
+    /// </summary>
+    internal async Task CaptureImageAsync(byte[] png, string fileName, double margin = 24)
+    {
+        await SettleAsync();
+        using MemoryStream stream = new(png);
+        BitmapFrame image = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        int width = image.PixelWidth + (int)(2 * margin);
+        int height = image.PixelHeight + (int)(2 * margin);
+        DrawingVisual drawing = new();
+        using (DrawingContext context = drawing.RenderOpen())
+        {
+            context.DrawRectangle(_window.Background ?? Brushes.White, null, new Rect(0, 0, width, height));
+            context.DrawImage(image, new Rect(margin, margin, image.PixelWidth, image.PixelHeight));
+        }
+        RenderTargetBitmap composite = new(width, height, Dpi, Dpi, PixelFormats.Pbgra32);
+        composite.Render(drawing);
+        Save(composite, Path.Combine(_outputDirectory, fileName));
+    }
+
     internal async Task CaptureOpenPopupAsync(string fileName)
     {
         Popup popup = FindVisualDescendants<FilterableColumnHeader>(Root)

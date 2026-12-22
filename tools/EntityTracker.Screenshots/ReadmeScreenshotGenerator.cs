@@ -240,6 +240,18 @@ internal sealed class ReadmeScreenshotGenerator
                 "closing-sync.png", repositoryFixturePath,
                 @"C:\Projects\order-platform", settleMilliseconds: 900);
             notifications.Dismiss(closingNotice);
+            // The notification area menu, drawn as it looks open with Sync now under the mouse.
+            using (NotificationAreaIcon trayIcon = new(
+                       () => new NotificationAreaStatus("EntityTracker", false, lastSynced, null, true, true),
+                       new NotificationAreaActions(() => { }, () => Task.CompletedTask, () => Task.CompletedTask,
+                           () => Task.CompletedTask, () => Task.CompletedTask, () => Task.CompletedTask,
+                           () => Task.CompletedTask, () => { }, () => { }, () => { }),
+                       dark: appearance == ApplicationAppearance.Dark))
+            {
+                await renderer.CaptureImageAsync(
+                    trayIcon.RenderMenuPng(lastSynced.AddMinutes(8), TimeZoneInfo.Utc, highlightedIndex: 3),
+                    "notification-area-menu.png");
+            }
             await linkStore.SaveAsync(repositoryFixture, cancellationToken);
             await shell.ProjectReporting.RepositoryCard.RefreshAsync(cancellationToken);
             // The questions sync and import ask are dialogs in the main window.

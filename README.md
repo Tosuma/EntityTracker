@@ -176,6 +176,8 @@ dashboard**, **Overview**, **Settings** and **Help** pages, **Check for updates*
 when one is ready), the data and log folders, and **Exit**. The menu follows the app's light or dark
 appearance. Turn this off in **Settings → General** to have closing the window quit the app.
 
+![The notification area menu: Open EntityTracker, Last synced, Sync now, the pages, updates, the data and log folders, and Exit](images/light/notification-area-menu.png)
+
 Exiting EntityTracker (closing the window when it doesn't keep running in the notification area) syncs
 first: it finishes a sync that is running, then syncs every Project with
 changes not synced yet, and closes when that is done, whether automatic sync is on or off. The
