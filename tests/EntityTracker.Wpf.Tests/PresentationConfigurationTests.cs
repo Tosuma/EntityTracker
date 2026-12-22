@@ -61,6 +61,24 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void NotificationAreaSettingIsACheckBoxOnTheGeneralSettingsPage()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument settings = LoadWpfXaml("Views", "SettingsView.xaml");
+        XElement general = settings.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "GeneralSettingsPage");
+        XElement card = general.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "NotificationAreaSettingsCard");
+        Assert.Contains(card.Descendants(), element =>
+            element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == "Notification area");
+        Assert.Contains(card.Descendants(), element =>
+            element.Name.LocalName == "CheckBox" &&
+            (string?)element.Attribute("Content") == "Keep running in the notification area" &&
+            (string?)element.Attribute("Command") == "{Binding NotificationArea.ToggleCommand}" &&
+            (string?)element.Attribute("IsChecked") == "{Binding NotificationArea.IsEnabled, Mode=OneWay}");
+    }
+
+    [Fact]
     public void HideNotRelevantSettingAndHelpNameStatusesInStatusColouredChips()
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";

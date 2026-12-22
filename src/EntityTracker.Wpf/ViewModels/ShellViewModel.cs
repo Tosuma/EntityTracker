@@ -112,7 +112,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         ISchemaImportFilePicker? schemaImportFiles = null,
         ISchemaExportFileWriter? schemaExportWriter = null,
         ISchemaExportFilePicker? schemaExportFiles = null,
-        NotRelevantSettingsViewModel? notRelevant = null)
+        NotRelevantSettingsViewModel? notRelevant = null,
+        NotificationAreaSettingsViewModel? notificationArea = null)
     {
         _schemaExportWriter = schemaExportWriter;
         _schemaExportFiles = schemaExportFiles;
@@ -166,6 +167,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
         DueDates = dueDates;
         if (DueDates is not null)
             DueDates.Changed += OnDueDatesChanged;
+        NotificationArea = notificationArea;
         NotRelevant = notRelevant;
         if (NotRelevant is not null)
             NotRelevant.Changed += OnNotRelevantChanged;
@@ -326,6 +328,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Whether Tracker overviews and the dependency graph hide Not relevant entities.</summary>
     public NotRelevantSettingsViewModel? NotRelevant { get; }
 
+    /// <summary>The Settings › General choice to keep running in the notification area.</summary>
+    public NotificationAreaSettingsViewModel? NotificationArea { get; }
+
     /// <summary>Gets Settings › About's log folder and detailed logging switch.</summary>
     public DiagnosticsSettingsViewModel? Diagnostics { get; }
     public DependencyGraphSettingsViewModel? GraphSettings { get; }
@@ -352,6 +357,31 @@ public sealed class ShellViewModel : INotifyPropertyChanged, IDisposable
 
     public NotificationCenter Notifications { get; }
     public bool HasActiveProjectSync => _autoSync?.HasActiveSync == true;
+
+    /// <summary>When a Project last synced successfully in this session, or null when none has yet.</summary>
+    public DateTimeOffset? LastProjectSyncUtc => _autoSync is null ? null : Projects
+        .Select(project => _autoSync.GetState(project.Id))
+        .Where(static state => state.Kind == ProjectSyncStateKind.UpToDate)
+        .Max(static state => state.LastAttemptUtc);
+
+    /// <summary>
+    /// Syncs every linked Project now, as the notification area menu's Sync now asks. A Project that can't be
+    /// synced says why on its own sync icon, as after an automatic sync.
+    /// </summary>
+    public async Task SyncAllProjectsNowAsync()
+    {
+        if (_autoSync is null) return;
+        _logger.LogInformation("Syncing every linked Project, as asked in the notification area menu.");
+        try
+        {
+            await _autoSync.RunPassAsync();
+        }
+        catch (Exception error)
+        {
+            _logger.LogWarning(error, "Syncing from the notification area menu failed.");
+        }
+        RefreshSyncIndicators();
+    }
 
     /// <summary>Whether a linked Project has changes on this computer that are not in its repository yet.</summary>
     public async Task<bool> HasUnsyncedProjectChangesAsync(CancellationToken token = default) =>

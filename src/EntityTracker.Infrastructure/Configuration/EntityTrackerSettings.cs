@@ -24,7 +24,9 @@ public sealed class EntityTrackerSettings
         DependencyHighlightMode treeHighlightMode = DependencyHighlightMode.DirectLinks,
         bool detailedLogging = false,
         bool showInheritedDueDates = false,
-        bool hideNotRelevantEntities = false)
+        bool hideNotRelevantEntities = false,
+        bool keepRunningInNotificationArea = true,
+        bool trayNoticeShown = false)
     {
         if (!Enum.IsDefined(appearance))
         {
@@ -61,6 +63,8 @@ public sealed class EntityTrackerSettings
         DetailedLogging = detailedLogging;
         ShowInheritedDueDates = showInheritedDueDates;
         HideNotRelevantEntities = hideNotRelevantEntities;
+        KeepRunningInNotificationArea = keepRunningInNotificationArea;
+        TrayNoticeShown = trayNoticeShown;
     }
 
     public ApplicationAppearance Appearance { get; }
@@ -104,6 +108,15 @@ public sealed class EntityTrackerSettings
     /// Not relevant card or the Status filter asks for them. Progress counts them as before.
     /// </summary>
     public bool HideNotRelevantEntities { get; }
+
+    /// <summary>
+    /// Gets whether EntityTracker shows an icon in the notification area while it runs, and closing the window
+    /// hides it there instead of quitting. Exit in the icon's menu quits.
+    /// </summary>
+    public bool KeepRunningInNotificationArea { get; }
+
+    /// <summary>Gets whether the one-time "still running" notice has been shown after the window first hid.</summary>
+    public bool TrayNoticeShown { get; }
 
     /// <summary>Gets what selecting an entity highlights in the given view.</summary>
     public DependencyHighlightMode HighlightModeFor(DependencyGraphView view) =>

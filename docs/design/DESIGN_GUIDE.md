@@ -258,6 +258,11 @@ Destructive actions require confirmation where the workflow already calls for it
   through `ActionMenu.Open`). Recycle is coral in that menu (`DangerMenuItemStyle`). A label doesn't repeat
   what the card already says: **Rename**, **Recycle**. Export is a popup because it says what will be
   exported before you choose a format.
+- Notification area icon: its right-click menu is a WinForms menu (WPF has no notification area icon), so
+  it can't use the Fluent theme. It draws itself in `ColorScheme.App.NotificationAreaMenu`, light or dark
+  with the app's effective appearance: brand greens, with a rounded hover. **Open EntityTracker** is bold
+  as the default action; information such as **Last synced** is a disabled item that doesn't light up.
+  Items that need a Project or Tracker are disabled without one. Each page item shows the window first.
 - Table column headers: a filterable column opens its flyout (filter values and, where it applies,
   Sort). A column with nothing to filter, such as Entity, sorts on click instead: A–Z, Z–A, then the
   default order. The whole header takes the click, not only its title. Both show the active sort

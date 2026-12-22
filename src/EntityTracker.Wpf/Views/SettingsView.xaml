@@ -102,6 +102,19 @@
                                          CommandParameter="{x:Static configuration:ApplicationAppearance.Dark}" IsChecked="{Binding Appearance.IsDark, Mode=OneWay}" />
                         </StackPanel>
                     </Border>
+                    <Border x:Name="NotificationAreaSettingsCard" Margin="0,16,0,0" Padding="18" Style="{StaticResource EntityTrackerCardStyle}">
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionHeadingTextStyle}"
+                                       Text="Notification area" />
+                            <TextBlock Margin="0,0,0,12" Style="{StaticResource PageDescriptionTextStyle}"
+                                       Text="Show an EntityTracker icon in the notification area while it runs. Closing the window then hides it there, and automatic sync goes on; click the icon to open it again, or right-click it and choose Exit to quit."
+                                       TextWrapping="Wrap" />
+                            <CheckBox Content="Keep running in the notification area"
+                                      AutomationProperties.Name="Keep running in the notification area when the window is closed"
+                                      Command="{Binding NotificationArea.ToggleCommand}"
+                                      IsChecked="{Binding NotificationArea.IsEnabled, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel x:Name="ProjectSettingsPage">

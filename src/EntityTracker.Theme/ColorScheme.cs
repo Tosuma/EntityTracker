@@ -157,6 +157,33 @@ public static class ColorScheme
             }
         }
 
+        /// <summary>
+        /// The notification area icon's right-click menu. Windows draws that menu itself, outside the app's
+        /// Fluent theme, so it gets its own light and dark colours, used with the app's effective theme.
+        /// </summary>
+        public static class NotificationAreaMenu
+        {
+            public static class Light
+            {
+                public const string Background = Base.White;
+                public const string Text = Base.DarkGreen;
+                public const string DisabledText = Base.Green60;
+                public const string Hover = Base.Green10;
+                public const string Separator = Base.Green20;
+                public const string Border = Base.Green20;
+            }
+
+            public static class Dark
+            {
+                public const string Background = Base.DarkGreen;
+                public const string Text = Base.White;
+                public const string DisabledText = Base.Green40;
+                public const string Hover = Base.Green90;
+                public const string Separator = Base.Green80;
+                public const string Border = Base.Green90;
+            }
+        }
+
         public static class Graph
         {
             /// <summary>Selected entities in the dependency graph.</summary>

@@ -169,11 +169,19 @@ entities, or at least 5 that are more than 10% of the Project. Routine automatic
 needed. When a sync brings in changes, the page you are on updates by itself, keeping an open details
 pane and the selected rows; other pages show the changes when you open them.
 
-Closing EntityTracker syncs first: it finishes a sync that is running, then syncs every Project with
+EntityTracker keeps running in the notification area (the hidden icons by the clock) by default.
+Closing the window hides it there, and automatic sync and update checks go on. Click the icon to open
+the window again. Right-click it for a menu: when Projects last synced, **Sync now**, the **Project
+dashboard**, **Overview**, **Settings** and **Help** pages, **Check for updates** (or **Install update**
+when one is ready), the data and log folders, and **Exit**. The menu follows the app's light or dark
+appearance. Turn this off in **Settings → General** to have closing the window quit the app.
+
+Exiting EntityTracker (closing the window when it doesn't keep running in the notification area) syncs
+first: it finishes a sync that is running, then syncs every Project with
 changes not synced yet, and closes when that is done, whether automatic sync is on or off. The
 closing notice has **Close without syncing** for when that takes too long. If a Project can't be
 synced (a conflict to review, a sign-in problem, no network), EntityTracker stays open and says
-which Project and why; closing it again then closes without syncing, and the changes sync on the next
+which Project and why; exiting it again then closes without syncing, and the changes sync on the next
 start.
 
 ![Closing EntityTracker syncs changes not synced yet first, with Close without syncing in the notice](images/light/closing-sync.png)
@@ -187,11 +195,12 @@ sort, or **All active entities** to ignore search and filters while keeping the 
 separator is also selected there. Choose the file location and name in the save dialog; a
 notification reports when the export finishes or fails.
 
-**Settings** is split into categories: **General** (appearance), **Project** (your local Developer
+**Settings** is split into categories: **General** (appearance, and whether EntityTracker keeps running in
+the notification area), **Project** (your local Developer
 for any Project, independent of the current context), **Tracker** (Overview search, due dates and export, and the dependency graph's display), **Sync**
 (automatic Project sync), and **About** (app version).
 
-![Settings General page with the appearance choice](images/light/settings.png)
+![Settings General page with the appearance and notification area choices](images/light/settings.png)
 
 ![Settings Project page with the Project picker and local Developer choice](images/light/settings-project.png)
 
