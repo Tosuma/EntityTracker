@@ -61,7 +61,7 @@ public sealed class PortfolioDashboardViewModel : INotifyPropertyChanged
         private set => SetField(ref _isBusy, value);
     }
 
-    /// <summary>Gets whether the last load or save failed; the reason is in the notification center.</summary>
+    /// <summary>Gets whether the last load or save failed; the reason is in the sidebar notification center.</summary>
     public bool HasError
     {
         get => _hasError;

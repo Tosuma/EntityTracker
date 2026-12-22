@@ -91,7 +91,7 @@ public sealed class ProjectDevelopersViewModel : INotifyPropertyChanged
     public string ErrorMessage { get => _errorMessage; private set => Set(ref _errorMessage, value); }
     public bool HasUnsavedForm => Initials != _baselineInitials || DisplayName != _baselineDisplayName;
     public bool IsBusy { get => _isBusy; private set { if (Set(ref _isBusy, value)) NotifyCommands(); } }
-    /// <summary>Gets whether the last save failed; the reason is in the notification center.</summary>
+    /// <summary>Gets whether the last save failed; the reason is in the sidebar notification center.</summary>
     public bool HasError { get => _hasError; private set => Set(ref _hasError, value); }
     public bool IsRetirementOpen => _pendingRetirement is not null;
     public string PendingRetirementInitials => _pendingRetirement?.Initials ?? string.Empty;

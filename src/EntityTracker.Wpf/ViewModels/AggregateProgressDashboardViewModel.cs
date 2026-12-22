@@ -189,7 +189,7 @@ public sealed class AggregateProgressDashboardViewModel : INotifyPropertyChanged
         private set => SetField(ref _countYAxes, value);
     }
 
-    /// <summary>Gets whether the last load or save failed; the reason is in the notification center.</summary>
+    /// <summary>Gets whether the last load or save failed; the reason is in the sidebar notification center.</summary>
     public bool HasError
     {
         get => _hasError;

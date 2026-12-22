@@ -574,7 +574,7 @@ public sealed class PresentationConfigurationTests
     public void ActionOutcomesAreReportedInTheNotificationCenterNotOnThePage()
     {
         string wpfRoot = Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf");
-        // Results and errors of actions go to the notification center; only inline validation,
+        // Results and errors of actions go to the sidebar notification center; only inline validation,
         // search hints and errors inside modal dialogs stay next to their controls.
         string[] removed =
         [

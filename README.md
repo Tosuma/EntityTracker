@@ -245,7 +245,7 @@ The sidebar notification center shows the current sync phase. A completed sync d
 a short display time. A sync that needs attention stays visible with a contextual action; the
 Project card also retains its detailed status. Notifications are kept for the current session.
 
-The notification center is also where every other action reports its outcome: imported Projects,
+The sidebar notification center is also where every other action reports its outcome: imported Projects,
 bulk updates, chart copies, saved exports, and any failure to load a page, save a
 setting, archive or delete an entity, or change developers. Successes disappear after a short
 display time; failures stay until you dismiss them. Only input checks, such as an invalid date
@@ -556,7 +556,7 @@ choose **Apply status**. For anything more, choose **Edit N entities**: the bulk
 the development status, the requested priority and the due date, and adds or removes one
 responsible developer, on every selected entity in one save. Every field starts at **Keep as is**, so only what you change is
 applied; priority and due date can also be cleared, and the other responsible developers stay.
-The notification center reports how many entities changed and how many already matched.
+The sidebar notification center reports how many entities changed and how many already matched.
 
 ![Bulk edit panel setting a priority and adding a responsible developer on four selected entities](images/light/bulk-edit.png)
 

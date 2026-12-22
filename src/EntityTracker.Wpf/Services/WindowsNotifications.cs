@@ -13,7 +13,7 @@ public sealed record WindowsNotice(string Title, string Message, string ActionTe
 {
     /// <summary>
     /// A new version found by an automatic check. A required one stays until it is dismissed, as Project sync
-    /// waits for it; an optional one goes after Windows' notification time, into the Notification Center.
+    /// waits for it; an optional one goes after Windows' notification time, into Windows' Notification Center.
     /// </summary>
     public static WindowsNotice ForUpdate(string version, bool required) => required
         ? new($"EntityTracker {version} is required",
@@ -82,7 +82,7 @@ public sealed class WindowsNotifications : IDisposable
         }
     }
 
-    /// <summary>Removes EntityTracker's notifications from the screen and the Notification Center.</summary>
+    /// <summary>Removes EntityTracker's notifications from the screen and Windows' Notification Center.</summary>
     public void Clear()
     {
         if (_notifier is null) return;
