@@ -71,6 +71,12 @@ if ($installed) {
         Remove-Item -LiteralPath $shortcutPath -Force
         Write-Host "Removed $shortcutPath"
     }
+    # The name and icon the app registers for its Windows notifications (WindowsNotifications.AppId).
+    $notificationKey = 'HKCU:\Software\Classes\AppUserModelId\EntityTracker'
+    if (Test-Path -LiteralPath $notificationKey) {
+        Remove-Item -LiteralPath $notificationKey -Recurse -Force
+        Write-Host 'Removed the Windows notification registration.'
+    }
 }
 else {
     Write-Host "EntityTracker is not installed in $installPath."

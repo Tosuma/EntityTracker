@@ -61,6 +61,31 @@ public sealed class PresentationConfigurationTests
     }
 
     [Fact]
+    public void NotificationAreaSettingIsACheckBoxOnTheGeneralSettingsPage()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument settings = LoadWpfXaml("Views", "SettingsView.xaml");
+        XElement general = settings.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "GeneralSettingsPage");
+        XElement card = general.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "NotificationAreaSettingsCard");
+        Assert.Contains(card.Descendants(), element =>
+            element.Name.LocalName == "TextBlock" && (string?)element.Attribute("Text") == "Notification area");
+        Assert.Contains(card.Descendants(), element =>
+            element.Name.LocalName == "CheckBox" &&
+            (string?)element.Attribute("Content") == "Keep running in the notification area" &&
+            (string?)element.Attribute("Command") == "{Binding NotificationArea.ToggleCommand}" &&
+            (string?)element.Attribute("IsChecked") == "{Binding NotificationArea.IsEnabled, Mode=OneWay}");
+        XElement windowsCard = general.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "WindowsNotificationsSettingsCard");
+        Assert.Contains(windowsCard.Descendants(), element =>
+            element.Name.LocalName == "CheckBox" &&
+            (string?)element.Attribute("Content") == "Show Windows notifications" &&
+            (string?)element.Attribute("Command") == "{Binding NotificationArea.ToggleWindowsNotificationsCommand}" &&
+            (string?)element.Attribute("IsChecked") == "{Binding NotificationArea.ShowWindowsNotifications, Mode=OneWay}");
+    }
+
+    [Fact]
     public void HideNotRelevantSettingAndHelpNameStatusesInStatusColouredChips()
     {
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -549,7 +574,7 @@ public sealed class PresentationConfigurationTests
     public void ActionOutcomesAreReportedInTheNotificationCenterNotOnThePage()
     {
         string wpfRoot = Path.Combine(FindRepositoryRoot(AppContext.BaseDirectory), "src", "EntityTracker.Wpf");
-        // Results and errors of actions go to the notification center; only inline validation,
+        // Results and errors of actions go to the sidebar notification center; only inline validation,
         // search hints and errors inside modal dialogs stay next to their controls.
         string[] removed =
         [

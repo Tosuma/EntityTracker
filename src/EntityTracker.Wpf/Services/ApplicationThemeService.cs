@@ -9,6 +9,36 @@ public sealed class ApplicationThemeService : IApplicationThemeService
     public ApplicationAppearance CurrentAppearance { get; private set; } =
         ApplicationAppearance.System;
 
+    /// <summary>
+    /// Raised after an appearance is applied: when the Appearance setting changes, and when Windows changes its
+    /// app theme while Appearance is System.
+    /// </summary>
+    public event EventHandler? Applied;
+
+    /// <summary>Whether the app is dark now: Dark, or System while Windows uses its dark app theme.</summary>
+    public bool IsDark => CurrentAppearance switch
+    {
+        ApplicationAppearance.Dark => true,
+        ApplicationAppearance.Light => false,
+        _ => !WindowsAppsUseLightTheme()
+    };
+
+    /// <summary>Reads the Windows app theme: light unless Windows says dark.</summary>
+    internal static bool WindowsAppsUseLightTheme()
+    {
+        try
+        {
+            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is not int value || value != 0;
+        }
+        catch (Exception exception) when (exception is System.Security.SecurityException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Not logged: an unreadable theme key only means the menu is drawn light, as in Windows' default.
+            return true;
+        }
+    }
+
     public void Apply(ApplicationAppearance appearance)
     {
         if (!Enum.IsDefined(appearance))
@@ -24,6 +54,7 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         }
 #pragma warning restore WPF0001
         CurrentAppearance = appearance;
+        Applied?.Invoke(this, EventArgs.Empty);
     }
 
 #pragma warning disable WPF0001

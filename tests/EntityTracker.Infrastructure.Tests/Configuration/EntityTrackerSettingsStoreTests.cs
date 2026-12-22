@@ -70,6 +70,71 @@ public sealed class EntityTrackerSettingsStoreTests
     }
 
     [Fact]
+    public async Task NotificationArea_DefaultsOnAndSurvivesEveryOtherSave()
+    {
+        using TemporarySettingsDirectory directory = new();
+        EntityTrackerSettingsStore store = new(directory.SettingsPath);
+        EntityTrackerSettings initial = (await store.LoadAsync()).Settings;
+        Assert.True(initial.KeepRunningInNotificationArea);
+        Assert.False(initial.TrayNoticeShown);
+        Assert.True(initial.ShowWindowsNotifications);
+
+        await store.SaveKeepRunningInNotificationAreaAsync(false);
+        await store.SaveShowWindowsNotificationsAsync(false);
+        await store.SaveTrayNoticeShownAsync();
+        await store.SaveAppearanceAsync(ApplicationAppearance.Dark);
+        await store.SaveActiveContextAsync(null, null);
+        await store.SaveAutoSyncAsync(false, 15);
+        await store.SaveSearchResponsibleNamesAsync(false);
+        await store.SaveShowInheritedDueDatesAsync(true);
+        await store.SaveHideNotRelevantEntitiesAsync(true);
+        await store.SaveProjectDeveloperChoiceAsync(ProjectId.New(), DeveloperId.New());
+        await store.SaveOverviewExportPreferencesAsync(OverviewExportRows.AllActiveEntities,
+            OverviewCsvSeparator.Comma);
+        await store.SaveDependencyHighlightModeAsync(DependencyGraphView.Tree, DependencyHighlightMode.Dependencies);
+        await store.SaveAnimateDependencyGraphAsync(false);
+        await store.SaveShowDependencyGraphRingsAsync(true);
+        await store.SaveDetailedLoggingAsync(true);
+        await store.SaveDependencyGraphViewAsync(DependencyGraphView.SolarSystem);
+
+        EntityTrackerSettings result = (await new EntityTrackerSettingsStore(directory.SettingsPath)
+            .LoadAsync()).Settings;
+        Assert.False(result.KeepRunningInNotificationArea);
+        Assert.True(result.TrayNoticeShown);
+        Assert.False(result.ShowWindowsNotifications);
+        Assert.True(result.HideNotRelevantEntities);
+        Assert.Equal(ApplicationAppearance.Dark, result.Appearance);
+
+        await store.SaveKeepRunningInNotificationAreaAsync(true);
+        result = (await store.LoadAsync()).Settings;
+        Assert.True(result.KeepRunningInNotificationArea);
+        Assert.True(result.TrayNoticeShown);
+        Assert.False(result.ShowWindowsNotifications);
+
+        await store.SaveShowWindowsNotificationsAsync(true);
+        result = (await store.LoadAsync()).Settings;
+        Assert.True(result.ShowWindowsNotifications);
+        Assert.True(result.KeepRunningInNotificationArea);
+    }
+
+    [Fact]
+    public async Task NotificationArea_IsOnForASettingsFileWrittenBeforeItExisted()
+    {
+        using TemporarySettingsDirectory directory = new();
+        Directory.CreateDirectory(Path.GetDirectoryName(directory.SettingsPath)!);
+        await File.WriteAllTextAsync(directory.SettingsPath,
+            $$"""{ "version": {{EntityTrackerSettings.CurrentVersion}}, "appearance": "Light", "hideNotRelevantEntities": true }""");
+
+        SettingsLoadResult result = await new EntityTrackerSettingsStore(directory.SettingsPath).LoadAsync();
+
+        Assert.Empty(result.Warnings);
+        Assert.True(result.Settings.KeepRunningInNotificationArea);
+        Assert.False(result.Settings.TrayNoticeShown);
+        Assert.True(result.Settings.ShowWindowsNotifications);
+        Assert.True(result.Settings.HideNotRelevantEntities);
+    }
+
+    [Fact]
     public async Task ExportPreferences_DefaultAndRoundTripWithoutLosingDeveloperChoices()
     {
         using TemporarySettingsDirectory directory = new();

@@ -31,6 +31,7 @@ internal static class ScreenshotManifest
         "project-sync-progress.png",
         "project-sync-action-needed.png",
         "closing-sync.png",
+        "notification-area-menu.png",
         "project-merge-review.png",
         "deletion-approval.png",
         "deletion-approval-large.png",

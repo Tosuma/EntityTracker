@@ -124,7 +124,7 @@ public sealed class DiagnosticsSettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    private static void OpenInExplorer(string folder) =>
+    internal static void OpenInExplorer(string folder) =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

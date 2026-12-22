@@ -40,6 +40,8 @@ public partial class App : System.Windows.Application
     private IApplicationThemeService? _themeService;
     private SingleInstanceCoordinator? _singleInstance;
     private SyncPowerWatcher? _powerWatcher;
+    private NotificationAreaIcon? _notificationArea;
+    private WindowsNotifications? _windowsNotifications;
 
     /// <summary>How long closing the app waits for a running sync before stopping it.</summary>
     private static readonly TimeSpan ExitSyncWait = TimeSpan.FromSeconds(3);
@@ -52,14 +54,7 @@ public partial class App : System.Windows.Application
         ApplicationDataPaths dataPaths = dataPathResolver.ResolvePaths();
         _singleInstance = new SingleInstanceCoordinator(dataPaths.RootDirectory);
         if (!_singleInstance.TryBecomePrimary(() =>
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (MainWindow is null || Dispatcher.HasShutdownStarted) return;
-                if (MainWindow.WindowState == WindowState.Minimized)
-                    MainWindow.WindowState = WindowState.Normal;
-                MainWindow.Show();
-                MainWindow.Activate();
-            })))
+            Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ShowFromNotificationArea())))
         {
             Shutdown();
             return;
@@ -214,6 +209,8 @@ public partial class App : System.Windows.Application
                 settingsStore, settings.Settings, provider.GetRequiredService<NotificationCenter>()));
             services.AddSingleton(provider => new NotRelevantSettingsViewModel(
                 settingsStore, settings.Settings, provider.GetRequiredService<NotificationCenter>()));
+            services.AddSingleton(provider => new NotificationAreaSettingsViewModel(
+                settingsStore, settings.Settings, provider.GetRequiredService<NotificationCenter>()));
             services.AddSingleton(provider => new OverviewExportSettingsViewModel(
                 settingsStore, settings.Settings, provider.GetRequiredService<NotificationCenter>()));
             services.AddSingleton(provider => new DependencyGraphSettingsViewModel(
@@ -260,6 +257,7 @@ public partial class App : System.Windows.Application
             _powerWatcher = new SyncPowerWatcher(_serviceProvider.GetRequiredService<ProjectAutoSyncService>(),
                 _serviceProvider.GetRequiredService<ILogger<SyncPowerWatcher>>());
             _powerWatcher.Attach();
+            AttachNotificationArea(mainWindow, shellViewModel, themeService, dataPaths);
 
             if (startupWarnings.Length > 0)
             {
@@ -286,6 +284,74 @@ public partial class App : System.Windows.Application
             _serviceProvider?.Dispose();
             _serviceProvider = null;
             Shutdown(-1);
+        }
+    }
+
+    /// <summary>
+    /// Puts EntityTracker's icon in the notification area while Settings › General asks for it, so closing the
+    /// window hides it there and automatic sync goes on. Turning the setting on or off adds or removes the icon.
+    /// </summary>
+    private void AttachNotificationArea(MainWindow window, ShellViewModel shell,
+        ApplicationThemeService themeService, ApplicationDataPaths dataPaths)
+    {
+        if (shell.NotificationArea is not { } setting) return;
+        System.Windows.Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
+        NotificationAreaActions actions = new(
+            Open: window.ShowFromNotificationArea,
+            SyncNow: shell.SyncAllProjectsNowAsync,
+            OpenProjectDashboard: () => OpenPageAsync(window, shell, ShellDestination.ProjectDashboard),
+            OpenOverview: () => OpenPageAsync(window, shell, ShellDestination.Overview),
+            OpenSettings: () => OpenPageAsync(window, shell, ShellDestination.Settings),
+            OpenHelp: () => OpenPageAsync(window, shell, ShellDestination.Help),
+            CheckForUpdates: window.CheckForUpdatesFromNotificationAreaAsync,
+            InstallUpdate: window.InstallUpdateFromNotificationAreaAsync,
+            OpenDataFolder: () => OpenFolder(dataPaths.RootDirectory, "data"),
+            OpenLogFolder: () => OpenFolder(dataPaths.LogsDirectory, "log"),
+            Exit: window.ExitFromNotificationArea);
+        NotificationAreaIcon icon = new(() => new NotificationAreaStatus(
+                window.Title,
+                shell.HasActiveProjectSync,
+                shell.LastProjectSyncUtc,
+                window.PendingUpdateVersion,
+                shell.SelectedProject is not null,
+                shell.SelectedTracker is not null,
+                window.IsExitingInBackground),
+            actions, themeService.IsDark)
+        {
+            IsVisible = setting.IsEnabled
+        };
+        _notificationArea = icon;
+        window.NotificationAreaIcon = icon;
+        _windowsNotifications = new WindowsNotifications(window.ShowFromNotificationArea);
+        window.WindowsNotifications = _windowsNotifications;
+        themeService.Applied += (_, _) => icon.ApplyTheme(themeService.IsDark);
+        setting.Changed += (_, enabled) =>
+        {
+            icon.IsVisible = enabled;
+            // Without the icon a hidden window could not be opened again.
+            if (!enabled && !window.IsVisible) window.ShowFromNotificationArea();
+        };
+    }
+
+    private static async Task OpenPageAsync(MainWindow window, ShellViewModel shell, ShellDestination destination)
+    {
+        window.ShowFromNotificationArea();
+        if (!shell.IsModalOpen && !shell.IsBusy) await shell.NavigateAsync(destination);
+    }
+
+    private void OpenFolder(string folder, string name)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            DiagnosticsSettingsViewModel.OpenInExplorer(folder);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "The {Name} folder {Folder} could not be opened.", name, folder);
+            (MainWindow as MainWindow)?.ShowFromNotificationArea();
+            _serviceProvider?.GetService<NotificationCenter>()?.Show("Notification area",
+                $"The {name} folder could not be opened. It is {folder}.", NotificationKind.Failure);
         }
     }
 
@@ -412,6 +478,8 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _notificationArea?.Dispose();
+        _windowsNotifications?.Dispose();
         _powerWatcher?.Dispose();
         if (_serviceProvider?.GetService<ProjectAutoSyncService>() is { } autoSync)
         {

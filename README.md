@@ -169,12 +169,33 @@ entities, or at least 5 that are more than 10% of the Project. Routine automatic
 needed. When a sync brings in changes, the page you are on updates by itself, keeping an open details
 pane and the selected rows; other pages show the changes when you open them.
 
-Closing EntityTracker syncs first: it finishes a sync that is running, then syncs every Project with
+EntityTracker keeps running in the notification area (the hidden icons by the clock) by default.
+Closing the window hides it there, and automatic sync and update checks go on. Click the icon to open
+the window again. Right-click it for a menu: when Projects last synced, **Sync now**, the **Project
+dashboard**, **Overview**, **Settings** and **Help** pages, **Check for updates** (or **Install update**
+when one is ready), the data and log folders, and **Exit**. **Check for updates** doesn't open the
+window: the menu stays open, says it is checking, then offers **Install update** or says the result.
+While an update is waiting, the icon carries a green dot. The menu follows the app's light or dark
+appearance. Turn this off in **Settings → General** to have closing the window quit the app.
+
+When an automatic check finds a new version, a Windows notification says so too, whether the window is
+open or hidden and with or without the notification area icon. An optional update's notification has
+**Install update** and goes after Windows' usual time; a required update's stays on screen until you
+dismiss it. Turn these off with **Show Windows notifications** in **Settings → General**; the notices
+inside EntityTracker are shown either way.
+
+![The notification area menu: Open EntityTracker, Last synced, Sync now, the pages, updates, the data and log folders, and Exit](images/light/notification-area-menu.png)
+
+Exiting EntityTracker (closing the window when it doesn't keep running in the notification area) syncs
+first: it finishes a sync that is running, then syncs every Project with
 changes not synced yet, and closes when that is done, whether automatic sync is on or off. The
 closing notice has **Close without syncing** for when that takes too long. If a Project can't be
 synced (a conflict to review, a sign-in problem, no network), EntityTracker stays open and says
-which Project and why; closing it again then closes without syncing, and the changes sync on the next
-start.
+which Project and why; exiting it again then closes without syncing, and the changes sync on the next
+start. **Exit** in the notification area menu does this without opening a hidden window: while it syncs,
+the icon's tooltip and menu say **Syncing before exit**, and **Exit** becomes **Exit without syncing**.
+However long the sync takes, nothing else appears: the window opens only if the changes can't be synced,
+to say why.
 
 ![Closing EntityTracker syncs changes not synced yet first, with Close without syncing in the notice](images/light/closing-sync.png)
 
@@ -187,11 +208,12 @@ sort, or **All active entities** to ignore search and filters while keeping the 
 separator is also selected there. Choose the file location and name in the save dialog; a
 notification reports when the export finishes or fails.
 
-**Settings** is split into categories: **General** (appearance), **Project** (your local Developer
+**Settings** is split into categories: **General** (appearance, whether EntityTracker keeps running in
+the notification area, and Windows notifications), **Project** (your local Developer
 for any Project, independent of the current context), **Tracker** (Overview search, due dates and export, and the dependency graph's display), **Sync**
 (automatic Project sync), and **About** (app version).
 
-![Settings General page with the appearance choice](images/light/settings.png)
+![Settings General page with the appearance and notification area choices](images/light/settings.png)
 
 ![Settings Project page with the Project picker and local Developer choice](images/light/settings-project.png)
 
@@ -223,7 +245,7 @@ The sidebar notification center shows the current sync phase. A completed sync d
 a short display time. A sync that needs attention stays visible with a contextual action; the
 Project card also retains its detailed status. Notifications are kept for the current session.
 
-The notification center is also where every other action reports its outcome: imported Projects,
+The sidebar notification center is also where every other action reports its outcome: imported Projects,
 bulk updates, chart copies, saved exports, and any failure to load a page, save a
 setting, archive or delete an entity, or change developers. Successes disappear after a short
 display time; failures stay until you dismiss them. Only input checks, such as an invalid date
@@ -534,7 +556,7 @@ choose **Apply status**. For anything more, choose **Edit N entities**: the bulk
 the development status, the requested priority and the due date, and adds or removes one
 responsible developer, on every selected entity in one save. Every field starts at **Keep as is**, so only what you change is
 applied; priority and due date can also be cleared, and the other responsible developers stay.
-The notification center reports how many entities changed and how many already matched.
+The sidebar notification center reports how many entities changed and how many already matched.
 
 ![Bulk edit panel setting a priority and adding a responsible developer on four selected entities](images/light/bulk-edit.png)
 

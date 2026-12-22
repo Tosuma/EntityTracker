@@ -50,7 +50,7 @@ Automatic sync is enabled by default and starts one background pass after the UI
 It processes linked Projects sequentially every five minutes by default; Settings offers 1, 5, 15,
 30, and 60 minutes or an off switch. Manual Sync now remains available. An unfinished edit defers
 only its Project and resumes when the edit closes. Conflicts and deletion approval require manual
-review. Only action-needed automatic results appear in the notification center. The Project card
+review. Only action-needed automatic results appear in the sidebar notification center. The Project card
 shows unlinked, idle, syncing, up-to-date, local-pending, deletion-approval, conflict,
 authentication-required, configuration-invalid, and failed states.
 

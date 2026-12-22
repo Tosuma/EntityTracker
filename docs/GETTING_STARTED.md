@@ -6,7 +6,7 @@ This guide walks you through cloning, building, and running EntityTracker for th
 
 To install and use EntityTracker:
 
-- Windows 10 or 11
+- Windows 10 (version 2004 or later) or Windows 11
 - Git
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) or
   [Rancher Desktop](https://rancherdesktop.io/) with the Docker engine (dockerd/moby) and Linux
@@ -93,7 +93,8 @@ updater, restart the computer and rerun the installer before opening the app.
 
 ## Uninstall
 
-Close EntityTracker, then run from your clone:
+Exit EntityTracker (right-click its icon in the notification area and choose **Exit**), then run from
+your clone:
 
 ```powershell
 .\scripts\Uninstall-EntityTracker.ps1
@@ -119,7 +120,8 @@ dotnet run --project src/EntityTracker.Wpf/EntityTracker.Wpf.csproj
 ```
 
 Source runs do not enforce installed-app updates. They share the same per-user data with the
-installed app, so close one before opening the other.
+installed app, so exit one before opening the other: closing the window only hides it in the
+notification area, so use **Exit** in the icon's menu.
 
 ## First steps
 

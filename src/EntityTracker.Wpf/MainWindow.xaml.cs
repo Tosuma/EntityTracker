@@ -35,6 +35,12 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _closingSync = new();
     private NotificationItem? _closingNotice;
     private bool _closeWithoutSync;
+    // Exit in the notification area menu: closing then quits instead of hiding the window.
+    private bool _exitRequested;
+    // The pending version already announced in a Windows notice, so each version is announced once.
+    private string? _windowsNoticeFor;
+    // A check someone asked for is running: its result is said where they asked, not in a Windows notice.
+    private bool _manualUpdateCheck;
     private bool _lastOverlayVisible;
     private bool _lastActionEnabled;
 
@@ -232,13 +238,152 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         // An update closes the app itself, and sync is paused until it is installed anyway.
-        if (_closeWithoutSync || _updates?.IsRequired == true) return;
-        e.Cancel = true;
-        if (_closingNotice is null) _ = SyncThenCloseAsync();
+        switch (WindowCloseDecision.Decide(_closeWithoutSync, _updates?.IsRequired == true,
+                    NotificationAreaIcon is not null && _viewModel.NotificationArea?.IsEnabled == true, _exitRequested))
+        {
+            case WindowCloseAction.Close:
+                return;
+            case WindowCloseAction.HideToNotificationArea:
+                e.Cancel = true;
+                _ = HideToNotificationAreaAsync();
+                return;
+            default:
+                e.Cancel = true;
+                if (_closingNotice is null) _ = SyncThenCloseAsync();
+                return;
+        }
     }
+
+    /// <summary>
+    /// The notification area icon, while Settings › General keeps EntityTracker running there. Without it
+    /// (the screenshot tool, tests), closing the window always quits.
+    /// </summary>
+    internal NotificationAreaIcon? NotificationAreaIcon { get; set; }
+
+    /// <summary>
+    /// Windows notifications (toasts), shown while Settings › General allows them, with or without the
+    /// notification area icon. Null in the screenshot tool and tests.
+    /// </summary>
+    internal WindowsNotifications? WindowsNotifications { get; set; }
+
+    /// <summary>
+    /// Closing with the notification area setting on: the window hides and EntityTracker goes on running,
+    /// automatic sync included. The first time, a Windows notice says where it went.
+    /// </summary>
+    private async Task HideToNotificationAreaAsync()
+    {
+        Hide();
+        Logger.LogInformation("The window was closed; EntityTracker keeps running in the notification area.");
+        if (_viewModel.NotificationArea is { } setting && await setting.TakeFirstHideNoticeAsync())
+            NotificationAreaIcon?.ShowNotice("EntityTracker is still running",
+                "Automatic sync goes on. Click the icon to open EntityTracker, or right-click it and choose Exit to quit.");
+    }
+
+    /// <summary>Opens the window again from the notification area, or from a second start of the app.</summary>
+    internal void ShowFromNotificationArea()
+    {
+        if (Dispatcher.HasShutdownStarted) return;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>
+    /// The notification area menu's Exit: closes as closing did before, syncing first, without opening a hidden
+    /// window. The icon says it is syncing meanwhile, and its Exit then reads Exit without syncing. If the
+    /// changes can't be synced, the window opens to say why.
+    /// </summary>
+    internal void ExitFromNotificationArea()
+    {
+        if (IsExitingInBackground)
+        {
+            Logger.LogInformation("Exit without syncing was chosen in the notification area menu.");
+            CloseWithoutSync();
+            return;
+        }
+        Logger.LogInformation("Exit was chosen in the notification area menu.");
+        _exitRequested = true;
+        Close();
+    }
+
+    /// <summary>The version of the available or required update, such as "1.4.0", or null when there is none.</summary>
+    internal string? PendingUpdateVersion =>
+        _updates?.IsRequired == true ? ShortVersion(_updates.RequiredTag) ?? _updates.RequiredTag :
+        ShortVersion(_updates?.AvailableTag);
+
+    /// <summary>
+    /// The notification area menu's Check for updates: checks without opening the window, as the menu stays
+    /// open and says the result itself.
+    /// </summary>
+    internal async Task<UpdateCheckOutcome> CheckForUpdatesFromNotificationAreaAsync()
+    {
+        if (_updates is null || _updates.State == AppUpdateState.Development) return UpdateCheckOutcome.NotAvailable;
+        if (!_updates.IsRequired && _updates.AvailableTag is null)
+        {
+            Logger.LogInformation("Checking for updates, as asked in the notification area menu.");
+            await CheckAsAskedAsync("the notification area menu");
+        }
+        return _updates.IsRequired || _updates.AvailableTag is not null ? UpdateCheckOutcome.Available :
+            _updates.State == AppUpdateState.Offline ? UpdateCheckOutcome.Failed :
+            UpdateCheckOutcome.UpToDate;
+    }
+
+    /// <summary>
+    /// The notification area menu's Install update: opens the window, as installing checks for open edits and
+    /// dialogs there, then installs; a required update shows its own screen.
+    /// </summary>
+    internal async Task InstallUpdateFromNotificationAreaAsync()
+    {
+        ShowFromNotificationArea();
+        if (_updates?.IsRequired != true) await InstallAvailableUpdateAsync("the notification area menu");
+    }
+
+    /// <summary>A check someone asked for. What it finds isn't also announced in a Windows notice.</summary>
+    private async Task CheckAsAskedAsync(string from)
+    {
+        if (_updates is null) return;
+        _manualUpdateCheck = true;
+        try
+        {
+            await _updates.CheckAsync();
+        }
+        catch (Exception error)
+        {
+            Logger.LogWarning(error, "The update check asked for in {From} failed.", from);
+        }
+        finally
+        {
+            _manualUpdateCheck = false;
+            _windowsNoticeFor = (_updates.IsRequired ? _updates.RequiredTag : _updates.AvailableTag) ?? _windowsNoticeFor;
+        }
+    }
+
+    /// <summary>
+    /// Announces an update that an automatic check found in a Windows notification too, once per version,
+    /// whether the window is open or hidden and with or without the notification area icon. A required update's
+    /// notification stays until it is dismissed.
+    /// </summary>
+    private void AnnounceUpdateInWindows()
+    {
+        if (_updates is null) return;
+        string? tag = _updates.IsRequired ? _updates.RequiredTag : _updates.AvailableTag;
+        if (tag is null || tag == _windowsNoticeFor) return;
+        _windowsNoticeFor = tag;
+        if (_manualUpdateCheck || WindowsNotifications is null ||
+            _viewModel.NotificationArea?.ShowWindowsNotifications == false) return;
+        Logger.LogInformation("Announcing {Tag} in a Windows notification.", tag);
+        // The button installs an optional update; a required one shows its screen in the window.
+        WindowsNotifications.Show(WindowsNotice.ForUpdate(ShortVersion(tag) ?? tag, _updates.IsRequired),
+            () => _ = InstallUpdateFromNotificationAreaAsync());
+    }
+
+    /// <summary>Exit was chosen with the window hidden, and EntityTracker is syncing before it exits.</summary>
+    internal bool IsExitingInBackground { get; private set; }
 
     private async Task SyncThenCloseAsync()
     {
+        IsExitingInBackground = !IsVisible;
+        NotificationAreaIcon?.Refresh();
         NotificationItem notice = _closingNotice = _viewModel.Notifications.BeginProgress("Closing EntityTracker",
             "Checking for changes that are not synced yet…");
         _viewModel.Notifications.SetAction(notice, "Close without syncing", () =>
@@ -267,6 +412,7 @@ public partial class MainWindow : Window
                 if (problem is not null)
                 {
                     Logger.LogWarning("EntityTracker stayed open: {Problem}", problem);
+                    StopExitingInBackground();
                     _closeWithoutSync = true;
                     _viewModel.Notifications.Complete(notice,
                         $"{problem} EntityTracker stayed open; close it again to close without syncing.",
@@ -283,6 +429,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Logger.LogError(error, "Syncing before closing failed.");
+            StopExitingInBackground();
             _closeWithoutSync = true;
             _viewModel.Notifications.Complete(notice,
                 "Your changes could not be synced before closing. EntityTracker stayed open; close it again to close without syncing.",
@@ -295,6 +442,15 @@ public partial class MainWindow : Window
         }
 
         CloseWithoutSync();
+    }
+
+    /// <summary>The sync before an exit from the notification area failed: the window opens to say why.</summary>
+    private void StopExitingInBackground()
+    {
+        if (!IsExitingInBackground) return;
+        IsExitingInBackground = false;
+        ShowFromNotificationArea();
+        NotificationAreaIcon?.Refresh();
     }
 
     private void CloseWithoutSync()
@@ -317,7 +473,12 @@ public partial class MainWindow : Window
 
     private void OnUpdateStateChanged(object? sender, EventArgs e)
     {
-        if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(RefreshUpdateBlock);
+        if (Dispatcher.HasShutdownStarted) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            RefreshUpdateBlock();
+            NotificationAreaIcon?.Refresh();
+        });
     }
 
     private void RefreshUpdateBlock()
@@ -336,6 +497,7 @@ public partial class MainWindow : Window
             _offlineNotice = null;
         }
         RefreshAvailableUpdate();
+        AnnounceUpdateInWindows();
         if (_updates?.IsRequired != true) return;
         if (_updates.RequiredTag is { } required && required != _notesFor) _ = LoadComingNotesAsync(required);
         bool editing = _viewModel.CurrentWorkspace?.HasUnsavedWork == true;
@@ -415,14 +577,7 @@ public partial class MainWindow : Window
         }
         Logger.LogInformation("Checking for updates, as asked in Settings › About.");
         NotificationItem notice = _viewModel.Notifications.BeginProgress("Updates", "Checking for updates…");
-        try
-        {
-            await _updates.CheckAsync();
-        }
-        catch (Exception error)
-        {
-            Logger.LogWarning(error, "The update check asked for in Settings › About failed.");
-        }
+        await CheckAsAskedAsync("Settings › About");
         if (_updates.State == AppUpdateState.Available && ShortVersion(_updates.AvailableTag) is { } available)
             _viewModel.Notifications.Complete(notice,
                 $"EntityTracker {available} is available. Update from Settings › About.", NotificationKind.Information);

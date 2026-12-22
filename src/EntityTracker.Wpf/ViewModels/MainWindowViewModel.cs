@@ -430,7 +430,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public bool IsOverviewSearchOpen => ActiveTable.IsSearchOpen;
 
     /// <summary>
-    /// Gets whether the entities could not be loaded; the reason is in the notification center,
+    /// Gets whether the entities could not be loaded; the reason is in the sidebar notification center,
     /// and the empty-state hints stay hidden so an unloaded list does not look empty.
     /// </summary>
     public bool HasOverviewError

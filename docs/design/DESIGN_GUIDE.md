@@ -258,6 +258,24 @@ Destructive actions require confirmation where the workflow already calls for it
   through `ActionMenu.Open`). Recycle is coral in that menu (`DangerMenuItemStyle`). A label doesn't repeat
   what the card already says: **Rename**, **Recycle**. Export is a popup because it says what will be
   exported before you choose a format.
+- Notification area icon: its right-click menu is a WinForms menu (WPF has no notification area icon), so
+  it can't use the Fluent theme. It draws itself in `ColorScheme.App.NotificationAreaMenu`, light or dark
+  with the app's effective appearance: brand greens, with a rounded hover. **Open EntityTracker** is bold
+  as the default action; information such as **Last synced** is a disabled item that doesn't light up.
+  Items that need a Project or Tracker are disabled without one. Each page item shows the window first.
+  **Check for updates** is the one item that keeps the menu open: it reads "Checking for updates", then
+  **Install update (x.y.z)** or the result, so the update can be installed without reopening the menu.
+  **Exit** never opens a hidden window: while it syncs first, the icon's tooltip and **Last synced** item
+  read "Syncing before exit" and **Exit** reads **Exit without syncing**, however long it takes. Nothing
+  else appears unless the sync fails; then the window opens to say why.
+  While an update is waiting the icon carries a dot in `ColorScheme.App.Notification.Success`, the colour of
+  the sidebar's update dot, set off from the icon by a transparent ring.
+- Windows notifications (toasts): only for something that needs the user while the window may be hidden,
+  today a new or required update found by an automatic check, once per version. They don't depend on the
+  notification area icon, and **Show Windows notifications** in Settings › General turns them off. Each has
+  one button for the next step (**Install update**, or **Open EntityTracker** for a required update);
+  clicking the body opens the window. An optional update's goes after Windows' notification time; a
+  required update's stays until dismissed (Windows' reminder style). The in-app notice is shown either way.
 - Table column headers: a filterable column opens its flyout (filter values and, where it applies,
   Sort). A column with nothing to filter, such as Entity, sorts on click instead: A–Z, Z–A, then the
   default order. The whole header takes the click, not only its title. Both show the active sort
