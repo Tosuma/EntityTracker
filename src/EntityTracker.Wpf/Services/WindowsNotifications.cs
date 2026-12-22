@@ -22,11 +22,6 @@ public sealed record WindowsNotice(string Title, string Message, string ActionTe
         : new($"EntityTracker {version} is available",
             "Install it now, or later from Settings › About.",
             "Install update", StaysUntilDismissed: false);
-
-    /// <summary>Exit was chosen with the window hidden, and syncing the changes first is taking a while.</summary>
-    public static WindowsNotice SyncingBeforeExit { get; } = new("Syncing before EntityTracker exits",
-        "EntityTracker exits when your changes are synced. If they can't be, it opens to say why.",
-        "Exit without syncing", StaysUntilDismissed: false);
 }
 
 /// <summary>

@@ -35,15 +35,6 @@ public sealed class WindowsNotificationsTests
     }
 
     [Fact]
-    public void SyncingBeforeExit_OffersToExitWithoutSyncingAndGoesAfterWindowsTime()
-    {
-        WindowsNotice notice = WindowsNotice.SyncingBeforeExit;
-
-        Assert.Equal("Exit without syncing", notice.ActionText);
-        Assert.False(notice.StaysUntilDismissed);
-    }
-
-    [Fact]
     public void Build_EscapesTheText()
     {
         WindowsNotice notice = new("A <b> & \"c\"", "It's <here>", "Go & see", StaysUntilDismissed: false);

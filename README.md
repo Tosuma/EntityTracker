@@ -193,9 +193,9 @@ closing notice has **Close without syncing** for when that takes too long. If a 
 synced (a conflict to review, a sign-in problem, no network), EntityTracker stays open and says
 which Project and why; exiting it again then closes without syncing, and the changes sync on the next
 start. **Exit** in the notification area menu does this without opening a hidden window: while it syncs,
-the icon's tooltip and menu say **Syncing before exit**, and **Exit** becomes **Exit without syncing**. If
-that takes over a minute, a Windows notification says so too. Only when the changes can't be synced
-does the window open, to say why.
+the icon's tooltip and menu say **Syncing before exit**, and **Exit** becomes **Exit without syncing**.
+However long the sync takes, nothing else appears: the window opens only if the changes can't be synced,
+to say why.
 
 ![Closing EntityTracker syncs changes not synced yet first, with Close without syncing in the notice](images/light/closing-sync.png)
 

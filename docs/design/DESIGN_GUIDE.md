@@ -266,8 +266,8 @@ Destructive actions require confirmation where the workflow already calls for it
   **Check for updates** is the one item that keeps the menu open: it reads "Checking for updates", then
   **Install update (x.y.z)** or the result, so the update can be installed without reopening the menu.
   **Exit** never opens a hidden window: while it syncs first, the icon's tooltip and **Last synced** item
-  read "Syncing before exit" and **Exit** reads **Exit without syncing**; a Windows notification follows
-  only after a minute. The window opens only when the sync fails, to say why.
+  read "Syncing before exit" and **Exit** reads **Exit without syncing**, however long it takes. Nothing
+  else appears unless the sync fails; then the window opens to say why.
   While an update is waiting the icon carries a dot in `ColorScheme.App.Notification.Success`, the colour of
   the sidebar's update dot, set off from the icon by a transparent ring.
 - Windows notifications (toasts): only for something that needs the user while the window may be hidden,
