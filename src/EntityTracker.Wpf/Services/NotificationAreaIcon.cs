@@ -40,6 +40,9 @@ public sealed class NotificationAreaIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _overview;
     private readonly Forms.ToolStripMenuItem _update;
     private Drawing.Icon? _iconImage;
+    private readonly Drawing.Icon _plainIcon;
+    // The icon with the update dot, made the first time an update is waiting.
+    private Drawing.Icon? _badgedIcon;
     private NotificationAreaMenuState? _state;
     private UpdateCheckState _updateCheck = UpdateCheckState.Idle;
     // Check for updates keeps the menu open, so Install update can be chosen as soon as the check finds one.
@@ -94,7 +97,8 @@ public sealed class NotificationAreaIcon : IDisposable
         };
         ApplyTheme(dark);
 
-        _icon = new Forms.NotifyIcon { ContextMenuStrip = _menu, Icon = LoadIcon(), Text = "EntityTracker" };
+        _plainIcon = LoadIcon();
+        _icon = new Forms.NotifyIcon { ContextMenuStrip = _menu, Icon = _plainIcon, Text = "EntityTracker" };
         _icon.MouseClick += (_, e) =>
         {
             if (e.Button == Forms.MouseButtons.Left) _actions.Open();
@@ -156,6 +160,7 @@ public sealed class NotificationAreaIcon : IDisposable
         _overview.Enabled = state.CanOpenOverview;
         _update.Text = state.UpdateText;
         _update.Enabled = state.CanUseUpdate;
+        ShowUpdateBadge(state.HasUpdate);
     }
 
     /// <summary>
@@ -201,7 +206,52 @@ public sealed class NotificationAreaIcon : IDisposable
         _icon.Dispose();
         _menu.Dispose();
         _iconImage?.Dispose();
+        _badgedIcon?.Dispose();
     }
+
+    /// <summary>
+    /// Puts the update dot on the icon while an update is waiting, as the sidebar's Settings has one: the same
+    /// colour, at the icon's lower right.
+    /// </summary>
+    private void ShowUpdateBadge(bool show)
+    {
+        Drawing.Icon wanted = show ? _badgedIcon ??= CreateBadgedIcon(_plainIcon) : _plainIcon;
+        if (!ReferenceEquals(_icon.Icon, wanted)) _icon.Icon = wanted;
+    }
+
+    /// <summary>The icon with a dot at its lower right, set off from the icon by a transparent ring.</summary>
+    internal static Drawing.Icon CreateBadgedIcon(Drawing.Icon plain)
+    {
+        using Drawing.Bitmap bitmap = plain.ToBitmap();
+        int size = Math.Min(bitmap.Width, bitmap.Height);
+        float dot = size * 0.4f;
+        float ring = Math.Max(1f, size / 16f);
+        Drawing.RectangleF dotBounds = new(bitmap.Width - dot, bitmap.Height - dot, dot, dot);
+        using (Drawing.Graphics graphics = Drawing.Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            graphics.CompositingMode = Drawing.Drawing2D.CompositingMode.SourceCopy;
+            using Drawing.SolidBrush clear = new(Drawing.Color.Transparent);
+            graphics.FillEllipse(clear, Drawing.RectangleF.Inflate(dotBounds, ring, ring));
+            graphics.CompositingMode = Drawing.Drawing2D.CompositingMode.SourceOver;
+            using Drawing.SolidBrush fill = new(ToColor(EntityTracker.Theme.ColorScheme.App.Notification.Success));
+            graphics.FillEllipse(fill, dotBounds);
+        }
+        IntPtr handle = bitmap.GetHicon();
+        try
+        {
+            using Drawing.Icon borrowed = Drawing.Icon.FromHandle(handle);
+            return (Drawing.Icon)borrowed.Clone();
+        }
+        finally
+        {
+            DestroyIcon(handle);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr handle);
 
     private static Forms.ToolStripMenuItem Item(string text, Action onClick)
     {

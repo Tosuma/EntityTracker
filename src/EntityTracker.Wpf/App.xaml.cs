@@ -41,6 +41,7 @@ public partial class App : System.Windows.Application
     private SingleInstanceCoordinator? _singleInstance;
     private SyncPowerWatcher? _powerWatcher;
     private NotificationAreaIcon? _notificationArea;
+    private WindowsNotifications? _windowsNotifications;
 
     /// <summary>How long closing the app waits for a running sync before stopping it.</summary>
     private static readonly TimeSpan ExitSyncWait = TimeSpan.FromSeconds(3);
@@ -320,6 +321,10 @@ public partial class App : System.Windows.Application
         };
         _notificationArea = icon;
         window.NotificationAreaIcon = icon;
+        // The notification's button installs an optional update; a required one shows its screen in the window.
+        _windowsNotifications = new WindowsNotifications(window.ShowFromNotificationArea,
+            () => _ = window.InstallUpdateFromNotificationAreaAsync());
+        window.WindowsNotifications = _windowsNotifications;
         themeService.Applied += (_, _) => icon.ApplyTheme(themeService.IsDark);
         setting.Changed += (_, enabled) =>
         {
@@ -475,6 +480,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _notificationArea?.Dispose();
+        _windowsNotifications?.Dispose();
         _powerWatcher?.Dispose();
         if (_serviceProvider?.GetService<ProjectAutoSyncService>() is { } autoSync)
         {

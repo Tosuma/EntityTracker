@@ -76,6 +76,13 @@ public sealed class PresentationConfigurationTests
             (string?)element.Attribute("Content") == "Keep running in the notification area" &&
             (string?)element.Attribute("Command") == "{Binding NotificationArea.ToggleCommand}" &&
             (string?)element.Attribute("IsChecked") == "{Binding NotificationArea.IsEnabled, Mode=OneWay}");
+        XElement windowsCard = general.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "WindowsNotificationsSettingsCard");
+        Assert.Contains(windowsCard.Descendants(), element =>
+            element.Name.LocalName == "CheckBox" &&
+            (string?)element.Attribute("Content") == "Show Windows notifications" &&
+            (string?)element.Attribute("Command") == "{Binding NotificationArea.ToggleWindowsNotificationsCommand}" &&
+            (string?)element.Attribute("IsChecked") == "{Binding NotificationArea.ShowWindowsNotifications, Mode=OneWay}");
     }
 
     [Fact]

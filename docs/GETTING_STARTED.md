@@ -6,7 +6,7 @@ This guide walks you through cloning, building, and running EntityTracker for th
 
 To install and use EntityTracker:
 
-- Windows 10 or 11
+- Windows 10 (version 2004 or later) or Windows 11
 - Git
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) or
   [Rancher Desktop](https://rancherdesktop.io/) with the Docker engine (dockerd/moby) and Linux

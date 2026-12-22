@@ -146,6 +146,17 @@ License: See licenses/DotNet-LICENSE.txt and
          licenses/DotNet-THIRD-PARTY-NOTICES.txt
 Source: https://github.com/dotnet/runtime and https://github.com/dotnet/wpf
 
+Windows SDK projection for .NET (Microsoft.Windows.SDK.NET.Ref 10.0.19041.57),
+used for Windows notifications: Microsoft.Windows.SDK.NET.dll
+Copyright (c) Microsoft Corporation
+License: Windows SDK license, https://aka.ms/WinSDKLicenseURL
+Source: https://aka.ms/WinSDKProjectURL
+
+C#/WinRT runtime 2.2.0 (WinRT.Runtime.dll, part of the projection above)
+Copyright (c) Microsoft Corporation
+License: MIT
+Source: https://github.com/microsoft/CsWinRT
+
 
 COMMON LICENSE TEXT LOCATIONS
 =============================

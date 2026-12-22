@@ -261,6 +261,12 @@ public partial class MainWindow : Window
     internal NotificationAreaIcon? NotificationAreaIcon { get; set; }
 
     /// <summary>
+    /// Windows notifications (toasts), shown while Settings › General allows them, with or without the
+    /// notification area icon. Null in the screenshot tool and tests.
+    /// </summary>
+    internal WindowsNotifications? WindowsNotifications { get; set; }
+
+    /// <summary>
     /// Closing with the notification area setting on: the window hides and EntityTracker goes on running,
     /// automatic sync included. The first time, a Windows notice says where it went.
     /// </summary>
@@ -347,24 +353,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Announces an update that an automatic check found in a Windows notice from the notification area icon
-    /// too, once per version, whether the window is open or hidden. Clicking the notice opens the window.
+    /// Announces an update that an automatic check found in a Windows notification too, once per version,
+    /// whether the window is open or hidden and with or without the notification area icon. A required update's
+    /// notification stays until it is dismissed.
     /// </summary>
     private void AnnounceUpdateInWindows()
     {
-        if (_updates is null || NotificationAreaIcon is null) return;
+        if (_updates is null) return;
         string? tag = _updates.IsRequired ? _updates.RequiredTag : _updates.AvailableTag;
         if (tag is null || tag == _windowsNoticeFor) return;
         _windowsNoticeFor = tag;
-        if (_manualUpdateCheck) return;
-        string version = ShortVersion(tag) ?? tag;
-        Logger.LogInformation("Announcing {Tag} in a Windows notice.", tag);
-        if (_updates.IsRequired)
-            NotificationAreaIcon.ShowNotice($"EntityTracker {version} is required",
-                "Project sync waits until it is installed. Click to open EntityTracker and update.");
-        else
-            NotificationAreaIcon.ShowNotice($"EntityTracker {version} is available",
-                "Right-click the EntityTracker icon and choose Install update, or click here to open EntityTracker.");
+        if (_manualUpdateCheck || WindowsNotifications is null ||
+            _viewModel.NotificationArea?.ShowWindowsNotifications == false) return;
+        Logger.LogInformation("Announcing {Tag} in a Windows notification.", tag);
+        WindowsNotifications.Show(WindowsNotice.ForUpdate(ShortVersion(tag) ?? tag, _updates.IsRequired));
     }
 
     private async Task SyncThenCloseAsync()

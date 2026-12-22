@@ -175,9 +175,14 @@ the window again. Right-click it for a menu: when Projects last synced, **Sync n
 dashboard**, **Overview**, **Settings** and **Help** pages, **Check for updates** (or **Install update**
 when one is ready), the data and log folders, and **Exit**. **Check for updates** doesn't open the
 window: the menu stays open, says it is checking, then offers **Install update** or says the result.
-When an automatic check finds a new version, a Windows notice says so too, whether the window is open or
-hidden; clicking it opens EntityTracker. The menu follows the app's light or dark
+While an update is waiting, the icon carries a green dot. The menu follows the app's light or dark
 appearance. Turn this off in **Settings → General** to have closing the window quit the app.
+
+When an automatic check finds a new version, a Windows notification says so too, whether the window is
+open or hidden and with or without the notification area icon. An optional update's notification has
+**Install update** and goes after Windows' usual time; a required update's stays on screen until you
+dismiss it. Turn these off with **Show Windows notifications** in **Settings → General**; the notices
+inside EntityTracker are shown either way.
 
 ![The notification area menu: Open EntityTracker, Last synced, Sync now, the pages, updates, the data and log folders, and Exit](images/light/notification-area-menu.png)
 
@@ -200,8 +205,8 @@ sort, or **All active entities** to ignore search and filters while keeping the 
 separator is also selected there. Choose the file location and name in the save dialog; a
 notification reports when the export finishes or fails.
 
-**Settings** is split into categories: **General** (appearance, and whether EntityTracker keeps running in
-the notification area), **Project** (your local Developer
+**Settings** is split into categories: **General** (appearance, whether EntityTracker keeps running in
+the notification area, and Windows notifications), **Project** (your local Developer
 for any Project, independent of the current context), **Tracker** (Overview search, due dates and export, and the dependency graph's display), **Sync**
 (automatic Project sync), and **About** (app version).
 

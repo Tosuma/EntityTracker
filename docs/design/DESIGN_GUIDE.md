@@ -264,8 +264,15 @@ Destructive actions require confirmation where the workflow already calls for it
   as the default action; information such as **Last synced** is a disabled item that doesn't light up.
   Items that need a Project or Tracker are disabled without one. Each page item shows the window first.
   **Check for updates** is the one item that keeps the menu open: it reads "Checking for updates", then
-  **Install update (x.y.z)** or the result, so the update can be installed without reopening the menu. An
-  update found by an automatic check is also announced once per version in a Windows notice from the icon.
+  **Install update (x.y.z)** or the result, so the update can be installed without reopening the menu.
+  While an update is waiting the icon carries a dot in `ColorScheme.App.Notification.Success`, the colour of
+  the sidebar's update dot, set off from the icon by a transparent ring.
+- Windows notifications (toasts): only for something that needs the user while the window may be hidden,
+  today a new or required update found by an automatic check, once per version. They don't depend on the
+  notification area icon, and **Show Windows notifications** in Settings › General turns them off. Each has
+  one button for the next step (**Install update**, or **Open EntityTracker** for a required update);
+  clicking the body opens the window. An optional update's goes after Windows' notification time; a
+  required update's stays until dismissed (Windows' reminder style). The in-app notice is shown either way.
 - Table column headers: a filterable column opens its flyout (filter values and, where it applies,
   Sort). A column with nothing to filter, such as Entity, sorts on click instead: A–Z, Z–A, then the
   default order. The whole header takes the click, not only its title. Both show the active sort

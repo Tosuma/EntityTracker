@@ -26,7 +26,8 @@ public sealed class EntityTrackerSettings
         bool showInheritedDueDates = false,
         bool hideNotRelevantEntities = false,
         bool keepRunningInNotificationArea = true,
-        bool trayNoticeShown = false)
+        bool trayNoticeShown = false,
+        bool showWindowsNotifications = true)
     {
         if (!Enum.IsDefined(appearance))
         {
@@ -65,6 +66,7 @@ public sealed class EntityTrackerSettings
         HideNotRelevantEntities = hideNotRelevantEntities;
         KeepRunningInNotificationArea = keepRunningInNotificationArea;
         TrayNoticeShown = trayNoticeShown;
+        ShowWindowsNotifications = showWindowsNotifications;
     }
 
     public ApplicationAppearance Appearance { get; }
@@ -117,6 +119,12 @@ public sealed class EntityTrackerSettings
 
     /// <summary>Gets whether the one-time "still running" notice has been shown after the window first hid.</summary>
     public bool TrayNoticeShown { get; }
+
+    /// <summary>
+    /// Gets whether EntityTracker shows Windows notifications, such as one for a new or required update. The
+    /// notices inside the app are shown either way.
+    /// </summary>
+    public bool ShowWindowsNotifications { get; }
 
     /// <summary>Gets what selecting an entity highlights in the given view.</summary>
     public DependencyHighlightMode HighlightModeFor(DependencyGraphView view) =>

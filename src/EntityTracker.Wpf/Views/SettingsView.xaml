@@ -115,6 +115,19 @@
                                       IsChecked="{Binding NotificationArea.IsEnabled, Mode=OneWay}" />
                         </StackPanel>
                     </Border>
+                    <Border x:Name="WindowsNotificationsSettingsCard" Margin="0,16,0,0" Padding="18" Style="{StaticResource EntityTrackerCardStyle}">
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionHeadingTextStyle}"
+                                       Text="Windows notifications" />
+                            <TextBlock Margin="0,0,0,12" Style="{StaticResource PageDescriptionTextStyle}"
+                                       Text="Let Windows tell you when a new version of EntityTracker is available or required, even while the window is hidden. The notices inside EntityTracker are shown either way."
+                                       TextWrapping="Wrap" />
+                            <CheckBox Content="Show Windows notifications"
+                                      AutomationProperties.Name="Show Windows notifications about updates"
+                                      Command="{Binding NotificationArea.ToggleWindowsNotificationsCommand}"
+                                      IsChecked="{Binding NotificationArea.ShowWindowsNotifications, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel x:Name="ProjectSettingsPage">

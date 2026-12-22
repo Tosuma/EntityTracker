@@ -70,7 +70,7 @@ if (Get-Process -Name 'EntityTracker.Wpf' -ErrorAction SilentlyContinue) {
 }
 
 if ([string]::IsNullOrWhiteSpace($DatabasePath)) {
-    $DatabasePath = Join-Path $repositoryRoot 'src\EntityTracker.Wpf\bin\Debug\net10.0-windows\entity-tracker.db'
+    $DatabasePath = Join-Path $repositoryRoot 'src\EntityTracker.Wpf\bin\Debug\net10.0-windows10.0.19041.0\entity-tracker.db'
 }
 
 if (-not (Test-Path -LiteralPath $DatabasePath -PathType Leaf)) {

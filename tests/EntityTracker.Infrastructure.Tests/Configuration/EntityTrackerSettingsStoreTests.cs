@@ -77,8 +77,10 @@ public sealed class EntityTrackerSettingsStoreTests
         EntityTrackerSettings initial = (await store.LoadAsync()).Settings;
         Assert.True(initial.KeepRunningInNotificationArea);
         Assert.False(initial.TrayNoticeShown);
+        Assert.True(initial.ShowWindowsNotifications);
 
         await store.SaveKeepRunningInNotificationAreaAsync(false);
+        await store.SaveShowWindowsNotificationsAsync(false);
         await store.SaveTrayNoticeShownAsync();
         await store.SaveAppearanceAsync(ApplicationAppearance.Dark);
         await store.SaveActiveContextAsync(null, null);
@@ -99,6 +101,7 @@ public sealed class EntityTrackerSettingsStoreTests
             .LoadAsync()).Settings;
         Assert.False(result.KeepRunningInNotificationArea);
         Assert.True(result.TrayNoticeShown);
+        Assert.False(result.ShowWindowsNotifications);
         Assert.True(result.HideNotRelevantEntities);
         Assert.Equal(ApplicationAppearance.Dark, result.Appearance);
 
@@ -106,6 +109,12 @@ public sealed class EntityTrackerSettingsStoreTests
         result = (await store.LoadAsync()).Settings;
         Assert.True(result.KeepRunningInNotificationArea);
         Assert.True(result.TrayNoticeShown);
+        Assert.False(result.ShowWindowsNotifications);
+
+        await store.SaveShowWindowsNotificationsAsync(true);
+        result = (await store.LoadAsync()).Settings;
+        Assert.True(result.ShowWindowsNotifications);
+        Assert.True(result.KeepRunningInNotificationArea);
     }
 
     [Fact]
@@ -121,6 +130,7 @@ public sealed class EntityTrackerSettingsStoreTests
         Assert.Empty(result.Warnings);
         Assert.True(result.Settings.KeepRunningInNotificationArea);
         Assert.False(result.Settings.TrayNoticeShown);
+        Assert.True(result.Settings.ShowWindowsNotifications);
         Assert.True(result.Settings.HideNotRelevantEntities);
     }
 

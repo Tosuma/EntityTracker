@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging;
 namespace EntityTracker.Wpf.ViewModels;
 
 /// <summary>
-/// Whether EntityTracker keeps running in the notification area: an icon there while it runs, and closing the
-/// window hides it instead of quitting.
+/// Whether EntityTracker keeps running in the notification area (an icon there while it runs, and closing the
+/// window hides it instead of quitting), and whether it shows Windows notifications.
 /// </summary>
 public sealed class NotificationAreaSettingsViewModel : INotifyPropertyChanged
 {
@@ -19,6 +19,8 @@ public sealed class NotificationAreaSettingsViewModel : INotifyPropertyChanged
 
     private readonly EntityTrackerSettingsStore _store;
     private readonly AsyncCommand _toggle;
+    private readonly AsyncCommand _toggleWindowsNotifications;
+    private bool _showWindowsNotifications;
     private readonly NotificationCenter? _notifications;
     private bool _isEnabled;
     private bool _isBusy;
@@ -33,7 +35,9 @@ public sealed class NotificationAreaSettingsViewModel : INotifyPropertyChanged
         _store = store;
         _isEnabled = initial.KeepRunningInNotificationArea;
         _noticeShown = initial.TrayNoticeShown;
+        _showWindowsNotifications = initial.ShowWindowsNotifications;
         _toggle = new AsyncCommand(ToggleAsync, () => !IsBusy);
+        _toggleWindowsNotifications = new AsyncCommand(ToggleWindowsNotificationsAsync, () => !IsBusy);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -42,6 +46,10 @@ public sealed class NotificationAreaSettingsViewModel : INotifyPropertyChanged
     public bool IsBusy => _isBusy;
     public bool HasError => !string.IsNullOrWhiteSpace(_errorMessage);
     public ICommand ToggleCommand => _toggle;
+
+    /// <summary>Whether EntityTracker shows Windows notifications, such as for a new or required update.</summary>
+    public bool ShowWindowsNotifications => _showWindowsNotifications;
+    public ICommand ToggleWindowsNotificationsCommand => _toggleWindowsNotifications;
 
     /// <summary>
     /// Takes the one-time "still running" notice: true the first time the window hides to the notification
@@ -88,12 +96,38 @@ public sealed class NotificationAreaSettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    private async Task ToggleWindowsNotificationsAsync()
+    {
+        _isBusy = true;
+        _errorMessage = null;
+        NotifyState();
+        try
+        {
+            bool next = !_showWindowsNotifications;
+            await _store.SaveShowWindowsNotificationsAsync(next);
+            _showWindowsNotifications = next;
+            Logger.LogInformation("Windows notifications turned {State}.", next ? "on" : "off");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "The Windows notifications setting could not be saved.");
+            ReportError("Showing Windows notifications could not be saved. Check the settings file and retry.");
+        }
+        finally
+        {
+            _isBusy = false;
+            NotifyState();
+        }
+    }
+
     private void NotifyState()
     {
         OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(ShowWindowsNotifications));
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(HasError));
         _toggle.NotifyCanExecuteChanged();
+        _toggleWindowsNotifications.NotifyCanExecuteChanged();
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

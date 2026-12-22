@@ -7,6 +7,36 @@ namespace EntityTracker.Wpf.Tests.ViewModels;
 public sealed class NotificationAreaSettingsViewModelTests
 {
     [Fact]
+    public async Task ToggleWindowsNotificationsCommand_DefaultsOnAndPersistsWithoutTouchingTheIcon()
+    {
+        string directory = NewDirectory();
+        try
+        {
+            EntityTrackerSettingsStore store = new(Path.Combine(directory, "settings.json"));
+            NotificationAreaSettingsViewModel viewModel = new(store, (await store.LoadAsync()).Settings);
+            int iconChanges = 0;
+            viewModel.Changed += (_, _) => iconChanges++;
+            Assert.True(viewModel.ShowWindowsNotifications);
+
+            viewModel.ToggleWindowsNotificationsCommand.Execute(null);
+            await WaitUntilAsync(() => !viewModel.IsBusy && !viewModel.ShowWindowsNotifications);
+            EntityTrackerSettings saved = (await store.LoadAsync()).Settings;
+            Assert.False(saved.ShowWindowsNotifications);
+            Assert.True(saved.KeepRunningInNotificationArea);
+            Assert.True(viewModel.IsEnabled);
+            Assert.Equal(0, iconChanges);
+
+            viewModel.ToggleWindowsNotificationsCommand.Execute(null);
+            await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.ShowWindowsNotifications);
+            Assert.True((await store.LoadAsync()).Settings.ShowWindowsNotifications);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ToggleCommand_DefaultsOnPersistsAndPublishesChanges()
     {
         string directory = NewDirectory();

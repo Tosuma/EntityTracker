@@ -72,7 +72,7 @@ public sealed class EntityTrackerSettingsStore
                     current.AutoSyncIntervalMinutes,
                     current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                     current.OverviewExportRows, current.OverviewCsvSeparator,
-                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown),
+                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications),
                 cancellationToken);
         }
         finally
@@ -104,7 +104,7 @@ public sealed class EntityTrackerSettingsStore
                     current.AutoSyncIntervalMinutes,
                     current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                     current.OverviewExportRows, current.OverviewCsvSeparator,
-                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown),
+                    current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications),
                 cancellationToken);
         }
         finally
@@ -126,7 +126,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, enabled, intervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown),
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications),
                 cancellationToken);
         }
         finally { _gate.Release(); }
@@ -143,7 +143,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, enabled, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, enabled, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -159,7 +159,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, enabled, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, enabled, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -175,7 +175,23 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, enabled, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, enabled, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task SaveShowWindowsNotificationsAsync(bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            EntityTrackerSettings current = await LoadSettingsForUpdateAsync(cancellationToken);
+            await WriteAsync(new EntityTrackerSettings(current.Appearance,
+                current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
+                current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
+                current.OverviewExportRows, current.OverviewCsvSeparator,
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, enabled), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -191,7 +207,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, trayNoticeShown: true), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, trayNoticeShown: true, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -207,7 +223,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastProjectId, current.LastTrackerId, current.AutoSyncEnabled,
                 current.AutoSyncIntervalMinutes, enabled, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -226,7 +242,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, choices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -241,7 +257,7 @@ public sealed class EntityTrackerSettingsStore
             await WriteAsync(new EntityTrackerSettings(current.Appearance, current.LastProjectId,
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices, rows, separator,
-                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown),
+                current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications),
                 cancellationToken);
         }
         finally { _gate.Release(); }
@@ -258,7 +274,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator, enabled,
-                current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.ShowDependencyGraphRings, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -274,7 +290,7 @@ public sealed class EntityTrackerSettingsStore
                 current.LastTrackerId, current.AutoSyncEnabled, current.AutoSyncIntervalMinutes,
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
-                current.AnimateDependencyGraph, enabled, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.AnimateDependencyGraph, enabled, current.DependencyGraphView, current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -290,7 +306,7 @@ public sealed class EntityTrackerSettingsStore
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView,
-                current.SolarHighlightMode, current.TreeHighlightMode, enabled, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.SolarHighlightMode, current.TreeHighlightMode, enabled, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -308,7 +324,7 @@ public sealed class EntityTrackerSettingsStore
                 current.SearchResponsibleNames, current.ProjectDeveloperChoices,
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, view,
-                current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                current.SolarHighlightMode, current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -328,7 +344,7 @@ public sealed class EntityTrackerSettingsStore
                 current.OverviewExportRows, current.OverviewCsvSeparator,
                 current.AnimateDependencyGraph, current.ShowDependencyGraphRings, current.DependencyGraphView,
                 view == DependencyGraphView.Tree ? current.SolarHighlightMode : mode,
-                view == DependencyGraphView.Tree ? mode : current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown), cancellationToken);
+                view == DependencyGraphView.Tree ? mode : current.TreeHighlightMode, current.DetailedLogging, current.ShowInheritedDueDates, current.HideNotRelevantEntities, current.KeepRunningInNotificationArea, current.TrayNoticeShown, current.ShowWindowsNotifications), cancellationToken);
         }
         finally { _gate.Release(); }
     }
@@ -440,6 +456,7 @@ public sealed class EntityTrackerSettingsStore
             HideNotRelevantEntities = settings.HideNotRelevantEntities,
             KeepRunningInNotificationArea = settings.KeepRunningInNotificationArea,
             TrayNoticeShown = settings.TrayNoticeShown,
+            ShowWindowsNotifications = settings.ShowWindowsNotifications,
             ProjectDeveloperChoices = settings.ProjectDeveloperChoices.ToDictionary(
                 pair => pair.Key.Value.ToString("D"), pair => pair.Value.Value.ToString("D"))
         };
@@ -503,7 +520,8 @@ public sealed class EntityTrackerSettingsStore
             document.ShowInheritedDueDates ?? false,
             document.HideNotRelevantEntities ?? false,
             document.KeepRunningInNotificationArea ?? true,
-            document.TrayNoticeShown ?? false);
+            document.TrayNoticeShown ?? false,
+            document.ShowWindowsNotifications ?? true);
     }
 
     /// <summary>Reads a highlight mode by name; an unknown value falls back to that view's default.</summary>
@@ -693,6 +711,8 @@ public sealed class EntityTrackerSettingsStore
         public bool? KeepRunningInNotificationArea { get; init; }
 
         public bool? TrayNoticeShown { get; init; }
+
+        public bool? ShowWindowsNotifications { get; init; }
 
         public string? SolarHighlightMode { get; init; }
 
