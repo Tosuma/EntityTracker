@@ -245,7 +245,8 @@ internal sealed class ReadmeScreenshotGenerator
                        () => new NotificationAreaStatus("EntityTracker", false, lastSynced, null, true, true),
                        new NotificationAreaActions(() => { }, () => Task.CompletedTask, () => Task.CompletedTask,
                            () => Task.CompletedTask, () => Task.CompletedTask, () => Task.CompletedTask,
-                           () => Task.CompletedTask, () => { }, () => { }, () => { }),
+                           () => Task.FromResult(UpdateCheckOutcome.UpToDate), () => Task.CompletedTask,
+                           () => { }, () => { }, () => { }),
                        dark: appearance == ApplicationAppearance.Dark))
             {
                 await renderer.CaptureImageAsync(

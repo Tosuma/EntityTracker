@@ -19,6 +19,28 @@ public sealed record NotificationAreaStatus(
     bool HasProject,
     bool HasTracker);
 
+/// <summary>What a check for updates found.</summary>
+public enum UpdateCheckOutcome
+{
+    /// <summary>A newer version is available or required.</summary>
+    Available,
+    UpToDate,
+    /// <summary>The releases couldn't be read, for example offline.</summary>
+    Failed,
+    /// <summary>A copy built from source, which has no updates.</summary>
+    NotAvailable
+}
+
+/// <summary>Where a check for updates started from the notification area menu is.</summary>
+public enum UpdateCheckState
+{
+    Idle,
+    Checking,
+    UpToDate,
+    Failed,
+    NotAvailable
+}
+
 /// <summary>The notification area menu's changing labels and which items can be used.</summary>
 public sealed record NotificationAreaMenuState(
     string ToolTip,
@@ -26,6 +48,7 @@ public sealed record NotificationAreaMenuState(
     bool CanSyncNow,
     string UpdateText,
     bool HasUpdate,
+    bool CanUseUpdate,
     bool CanOpenProjectDashboard,
     bool CanOpenOverview);
 
@@ -42,6 +65,10 @@ public static class NotificationAreaMenuModel
     public const string SettingsText = "Settings";
     public const string HelpText = "Help";
     public const string CheckForUpdatesText = "Check for updates";
+    public const string CheckingForUpdatesText = "Checking for updates";
+    public const string UpToDateText = "EntityTracker is up to date";
+    public const string CheckFailedText = "Couldn't check for updates";
+    public const string NoUpdatesText = "No updates for this build";
     public const string OpenDataFolderText = "Open data folder";
     public const string OpenLogFolderText = "Open log folder";
     public const string ExitText = "Exit";
@@ -49,7 +76,8 @@ public static class NotificationAreaMenuModel
     /// <summary>The longest tooltip Windows shows for a notification area icon.</summary>
     public const int MaxToolTipLength = 127;
 
-    public static NotificationAreaMenuState Build(NotificationAreaStatus status, DateTimeOffset now, TimeZoneInfo zone)
+    public static NotificationAreaMenuState Build(NotificationAreaStatus status, DateTimeOffset now, TimeZoneInfo zone,
+        UpdateCheckState updateCheck = UpdateCheckState.Idle)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(zone);
@@ -60,11 +88,30 @@ public static class NotificationAreaMenuModel
             toolTip,
             DescribeLastSync(status.IsSyncing, status.LastSyncedUtc, now, zone),
             !status.IsSyncing,
-            hasUpdate ? $"Install update ({status.UpdateVersion})" : CheckForUpdatesText,
+            hasUpdate ? $"Install update ({status.UpdateVersion})" : updateCheck switch
+            {
+                UpdateCheckState.Checking => CheckingForUpdatesText,
+                UpdateCheckState.UpToDate => UpToDateText,
+                UpdateCheckState.Failed => CheckFailedText,
+                UpdateCheckState.NotAvailable => NoUpdatesText,
+                _ => CheckForUpdatesText
+            },
             hasUpdate,
+            // A failed check can be tried again; the other results are information until the menu closes.
+            hasUpdate || updateCheck is UpdateCheckState.Idle or UpdateCheckState.Failed,
             status.HasProject,
             status.HasTracker);
     }
+
+    /// <summary>What the update item says after a check, while the menu is still open.</summary>
+    public static UpdateCheckState StateAfter(UpdateCheckOutcome outcome) => outcome switch
+    {
+        UpdateCheckOutcome.UpToDate => UpdateCheckState.UpToDate,
+        UpdateCheckOutcome.Failed => UpdateCheckState.Failed,
+        UpdateCheckOutcome.NotAvailable => UpdateCheckState.NotAvailable,
+        // An update found: the status's version turns the item into Install update.
+        _ => UpdateCheckState.Idle
+    };
 
     /// <summary>"Syncing now", "Last synced 14:32" today, "Last synced 21 Dec 14:32" before, or "Not synced yet".</summary>
     public static string DescribeLastSync(bool isSyncing, DateTimeOffset? lastSyncedUtc, DateTimeOffset now, TimeZoneInfo zone)

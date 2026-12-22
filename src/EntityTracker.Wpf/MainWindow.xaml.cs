@@ -37,8 +37,10 @@ public partial class MainWindow : Window
     private bool _closeWithoutSync;
     // Exit in the notification area menu: closing then quits instead of hiding the window.
     private bool _exitRequested;
-    // A required update found while the window was hidden is announced from the notification area once.
-    private bool _requiredUpdateAnnounced;
+    // The pending version already announced in a Windows notice, so each version is announced once.
+    private string? _windowsNoticeFor;
+    // A check someone asked for is running: its result is said where they asked, not in a Windows notice.
+    private bool _manualUpdateCheck;
     private bool _lastOverlayVisible;
     private bool _lastActionEnabled;
 
@@ -298,15 +300,71 @@ public partial class MainWindow : Window
         ShortVersion(_updates?.AvailableTag);
 
     /// <summary>
-    /// The notification area menu's update item: installs an available update, shows a required one's screen,
-    /// or checks for updates. The window opens first, as installing checks for open edits and dialogs there.
+    /// The notification area menu's Check for updates: checks without opening the window, as the menu stays
+    /// open and says the result itself.
     /// </summary>
-    internal async Task UpdateFromNotificationAreaAsync()
+    internal async Task<UpdateCheckOutcome> CheckForUpdatesFromNotificationAreaAsync()
+    {
+        if (_updates is null || _updates.State == AppUpdateState.Development) return UpdateCheckOutcome.NotAvailable;
+        if (!_updates.IsRequired && _updates.AvailableTag is null)
+        {
+            Logger.LogInformation("Checking for updates, as asked in the notification area menu.");
+            await CheckAsAskedAsync("the notification area menu");
+        }
+        return _updates.IsRequired || _updates.AvailableTag is not null ? UpdateCheckOutcome.Available :
+            _updates.State == AppUpdateState.Offline ? UpdateCheckOutcome.Failed :
+            UpdateCheckOutcome.UpToDate;
+    }
+
+    /// <summary>
+    /// The notification area menu's Install update: opens the window, as installing checks for open edits and
+    /// dialogs there, then installs; a required update shows its own screen.
+    /// </summary>
+    internal async Task InstallUpdateFromNotificationAreaAsync()
     {
         ShowFromNotificationArea();
-        if (_updates?.IsRequired == true) return;
-        if (_updates?.AvailableTag is not null) await InstallAvailableUpdateAsync("the notification area menu");
-        else await CheckForUpdatesAsync();
+        if (_updates?.IsRequired != true) await InstallAvailableUpdateAsync("the notification area menu");
+    }
+
+    /// <summary>A check someone asked for. What it finds isn't also announced in a Windows notice.</summary>
+    private async Task CheckAsAskedAsync(string from)
+    {
+        if (_updates is null) return;
+        _manualUpdateCheck = true;
+        try
+        {
+            await _updates.CheckAsync();
+        }
+        catch (Exception error)
+        {
+            Logger.LogWarning(error, "The update check asked for in {From} failed.", from);
+        }
+        finally
+        {
+            _manualUpdateCheck = false;
+            _windowsNoticeFor = (_updates.IsRequired ? _updates.RequiredTag : _updates.AvailableTag) ?? _windowsNoticeFor;
+        }
+    }
+
+    /// <summary>
+    /// Announces an update that an automatic check found in a Windows notice from the notification area icon
+    /// too, once per version, whether the window is open or hidden. Clicking the notice opens the window.
+    /// </summary>
+    private void AnnounceUpdateInWindows()
+    {
+        if (_updates is null || NotificationAreaIcon is null) return;
+        string? tag = _updates.IsRequired ? _updates.RequiredTag : _updates.AvailableTag;
+        if (tag is null || tag == _windowsNoticeFor) return;
+        _windowsNoticeFor = tag;
+        if (_manualUpdateCheck) return;
+        string version = ShortVersion(tag) ?? tag;
+        Logger.LogInformation("Announcing {Tag} in a Windows notice.", tag);
+        if (_updates.IsRequired)
+            NotificationAreaIcon.ShowNotice($"EntityTracker {version} is required",
+                "Project sync waits until it is installed. Click to open EntityTracker and update.");
+        else
+            NotificationAreaIcon.ShowNotice($"EntityTracker {version} is available",
+                "Right-click the EntityTracker icon and choose Install update, or click here to open EntityTracker.");
     }
 
     private async Task SyncThenCloseAsync()
@@ -413,14 +471,9 @@ public partial class MainWindow : Window
             _offlineNotice = null;
         }
         RefreshAvailableUpdate();
+        AnnounceUpdateInWindows();
         if (_updates?.IsRequired != true) return;
         if (_updates.RequiredTag is { } required && required != _notesFor) _ = LoadComingNotesAsync(required);
-        if (!IsVisible && !_requiredUpdateAnnounced && NotificationAreaIcon is not null)
-        {
-            _requiredUpdateAnnounced = true;
-            NotificationAreaIcon.ShowNotice("App update required",
-                $"EntityTracker {ShortVersion(_updates.RequiredTag) ?? _updates.RequiredTag} is required, and Project sync waits until it is installed. Click to open EntityTracker and update.");
-        }
         bool editing = _viewModel.CurrentWorkspace?.HasUnsavedWork == true;
         bool catalogOpen = _viewModel.IsModalOpen;
         bool operationRunning = _viewModel.HasActiveProjectSync || _viewModel.IsBusy ||
@@ -498,14 +551,7 @@ public partial class MainWindow : Window
         }
         Logger.LogInformation("Checking for updates, as asked in Settings › About.");
         NotificationItem notice = _viewModel.Notifications.BeginProgress("Updates", "Checking for updates…");
-        try
-        {
-            await _updates.CheckAsync();
-        }
-        catch (Exception error)
-        {
-            Logger.LogWarning(error, "The update check asked for in Settings › About failed.");
-        }
+        await CheckAsAskedAsync("Settings › About");
         if (_updates.State == AppUpdateState.Available && ShortVersion(_updates.AvailableTag) is { } available)
             _viewModel.Notifications.Complete(notice,
                 $"EntityTracker {available} is available. Update from Settings › About.", NotificationKind.Information);

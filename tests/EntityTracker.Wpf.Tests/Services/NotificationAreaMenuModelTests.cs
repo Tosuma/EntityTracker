@@ -35,6 +35,41 @@ public sealed class NotificationAreaMenuModelTests
         Assert.False(state.CanOpenOverview);
     }
 
+    [Theory]
+    [InlineData(UpdateCheckState.Idle, "Check for updates", true)]
+    [InlineData(UpdateCheckState.Checking, "Checking for updates", false)]
+    [InlineData(UpdateCheckState.UpToDate, "EntityTracker is up to date", false)]
+    [InlineData(UpdateCheckState.Failed, "Couldn't check for updates", true)]
+    [InlineData(UpdateCheckState.NotAvailable, "No updates for this build", false)]
+    public void Build_SaysWhereACheckForUpdatesIs(UpdateCheckState check, string text, bool canUse)
+    {
+        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(
+            new NotificationAreaStatus("EntityTracker", false, null, null, true, true), Now, TimeZoneInfo.Utc, check);
+
+        Assert.Equal(text, state.UpdateText);
+        Assert.Equal(canUse, state.CanUseUpdate);
+        Assert.False(state.HasUpdate);
+    }
+
+    [Fact]
+    public void Build_OffersToInstallAnUpdateTheCheckFound()
+    {
+        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(
+            new NotificationAreaStatus("EntityTracker", false, null, "1.4.0", true, true), Now, TimeZoneInfo.Utc,
+            NotificationAreaMenuModel.StateAfter(UpdateCheckOutcome.Available));
+
+        Assert.Equal("Install update (1.4.0)", state.UpdateText);
+        Assert.True(state.CanUseUpdate);
+    }
+
+    [Theory]
+    [InlineData(UpdateCheckOutcome.Available, UpdateCheckState.Idle)]
+    [InlineData(UpdateCheckOutcome.UpToDate, UpdateCheckState.UpToDate)]
+    [InlineData(UpdateCheckOutcome.Failed, UpdateCheckState.Failed)]
+    [InlineData(UpdateCheckOutcome.NotAvailable, UpdateCheckState.NotAvailable)]
+    public void StateAfter_TurnsACheckResultIntoWhatTheItemSays(UpdateCheckOutcome outcome, UpdateCheckState expected) =>
+        Assert.Equal(expected, NotificationAreaMenuModel.StateAfter(outcome));
+
     [Fact]
     public void Build_WhileSyncing_DisablesSyncNow()
     {

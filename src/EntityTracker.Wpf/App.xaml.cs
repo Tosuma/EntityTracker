@@ -302,7 +302,8 @@ public partial class App : System.Windows.Application
             OpenOverview: () => OpenPageAsync(window, shell, ShellDestination.Overview),
             OpenSettings: () => OpenPageAsync(window, shell, ShellDestination.Settings),
             OpenHelp: () => OpenPageAsync(window, shell, ShellDestination.Help),
-            Update: window.UpdateFromNotificationAreaAsync,
+            CheckForUpdates: window.CheckForUpdatesFromNotificationAreaAsync,
+            InstallUpdate: window.InstallUpdateFromNotificationAreaAsync,
             OpenDataFolder: () => OpenFolder(dataPaths.RootDirectory, "data"),
             OpenLogFolder: () => OpenFolder(dataPaths.LogsDirectory, "log"),
             Exit: window.ExitFromNotificationArea);

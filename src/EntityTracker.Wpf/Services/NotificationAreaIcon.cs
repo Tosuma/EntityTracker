@@ -14,7 +14,8 @@ public sealed record NotificationAreaActions(
     Func<Task> OpenOverview,
     Func<Task> OpenSettings,
     Func<Task> OpenHelp,
-    Func<Task> Update,
+    Func<Task<UpdateCheckOutcome>> CheckForUpdates,
+    Func<Task> InstallUpdate,
     Action OpenDataFolder,
     Action OpenLogFolder,
     Action Exit);
@@ -39,6 +40,10 @@ public sealed class NotificationAreaIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _overview;
     private readonly Forms.ToolStripMenuItem _update;
     private Drawing.Icon? _iconImage;
+    private NotificationAreaMenuState? _state;
+    private UpdateCheckState _updateCheck = UpdateCheckState.Idle;
+    // Check for updates keeps the menu open, so Install update can be chosen as soon as the check finds one.
+    private bool _keepOpen;
     private bool _disposed;
 
     public NotificationAreaIcon(Func<NotificationAreaStatus> readStatus, NotificationAreaActions actions, bool dark)
@@ -54,7 +59,7 @@ public sealed class NotificationAreaIcon : IDisposable
         _projectDashboard = Item(NotificationAreaMenuModel.ProjectDashboardText,
             () => Run(_actions.OpenProjectDashboard, "Project dashboard"));
         _overview = Item(NotificationAreaMenuModel.OverviewText, () => Run(_actions.OpenOverview, "Overview"));
-        _update = Item(NotificationAreaMenuModel.CheckForUpdatesText, () => Run(_actions.Update, "Update"));
+        _update = Item(NotificationAreaMenuModel.CheckForUpdatesText, OnUpdateClicked);
         Forms.ToolStripMenuItem open = Item(NotificationAreaMenuModel.OpenText, _actions.Open);
         open.Font = new Drawing.Font(_menu.Font, Drawing.FontStyle.Bold);
         _menu.Items.AddRange(
@@ -76,6 +81,17 @@ public sealed class NotificationAreaIcon : IDisposable
             Item(NotificationAreaMenuModel.ExitText, _actions.Exit)
         ]);
         _menu.Opening += (_, _) => Refresh();
+        _menu.ItemClicked += (_, e) => _keepOpen = e.ClickedItem == _update && _state?.HasUpdate != true;
+        _menu.Closing += (_, e) =>
+        {
+            if (e.CloseReason == Forms.ToolStripDropDownCloseReason.ItemClicked && _keepOpen) e.Cancel = true;
+            _keepOpen = false;
+        };
+        _menu.Closed += (_, _) =>
+        {
+            // The check's result is said while the menu is open; the next time, the item offers a new check.
+            if (_updateCheck != UpdateCheckState.Checking) _updateCheck = UpdateCheckState.Idle;
+        };
         ApplyTheme(dark);
 
         _icon = new Forms.NotifyIcon { ContextMenuStrip = _menu, Icon = LoadIcon(), Text = "EntityTracker" };
@@ -132,13 +148,41 @@ public sealed class NotificationAreaIcon : IDisposable
     private void Refresh(DateTimeOffset now, TimeZoneInfo zone)
     {
         if (_disposed) return;
-        NotificationAreaMenuState state = NotificationAreaMenuModel.Build(_readStatus(), now, zone);
+        NotificationAreaMenuState state = _state = NotificationAreaMenuModel.Build(_readStatus(), now, zone, _updateCheck);
         _icon.Text = state.ToolTip;
         _lastSynced.Text = state.LastSyncedText;
         _syncNow.Enabled = state.CanSyncNow;
         _projectDashboard.Enabled = state.CanOpenProjectDashboard;
         _overview.Enabled = state.CanOpenOverview;
         _update.Text = state.UpdateText;
+        _update.Enabled = state.CanUseUpdate;
+    }
+
+    /// <summary>
+    /// Installs a known update (in the window, which checks for open edits), or checks for one while the menu
+    /// stays open: the item says it is checking, then that an update can be installed, or the result.
+    /// </summary>
+    private async void OnUpdateClicked()
+    {
+        if (_state?.HasUpdate == true)
+        {
+            Run(_actions.InstallUpdate, "Install update");
+            return;
+        }
+        _updateCheck = UpdateCheckState.Checking;
+        Refresh();
+        UpdateCheckOutcome outcome;
+        try
+        {
+            outcome = await _actions.CheckForUpdates();
+        }
+        catch (Exception error)
+        {
+            Logger.LogError(error, "The notification area menu's update check failed.");
+            outcome = UpdateCheckOutcome.Failed;
+        }
+        _updateCheck = _menu.Visible ? NotificationAreaMenuModel.StateAfter(outcome) : UpdateCheckState.Idle;
+        Refresh();
     }
 
     /// <summary>Shows a Windows notice from the icon; clicking it opens the window.</summary>

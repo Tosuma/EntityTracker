@@ -263,6 +263,9 @@ Destructive actions require confirmation where the workflow already calls for it
   with the app's effective appearance: brand greens, with a rounded hover. **Open EntityTracker** is bold
   as the default action; information such as **Last synced** is a disabled item that doesn't light up.
   Items that need a Project or Tracker are disabled without one. Each page item shows the window first.
+  **Check for updates** is the one item that keeps the menu open: it reads "Checking for updates", then
+  **Install update (x.y.z)** or the result, so the update can be installed without reopening the menu. An
+  update found by an automatic check is also announced once per version in a Windows notice from the icon.
 - Table column headers: a filterable column opens its flyout (filter values and, where it applies,
   Sort). A column with nothing to filter, such as Entity, sorts on click instead: A–Z, Z–A, then the
   default order. The whole header takes the click, not only its title. Both show the active sort

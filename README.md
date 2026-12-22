@@ -173,7 +173,10 @@ EntityTracker keeps running in the notification area (the hidden icons by the cl
 Closing the window hides it there, and automatic sync and update checks go on. Click the icon to open
 the window again. Right-click it for a menu: when Projects last synced, **Sync now**, the **Project
 dashboard**, **Overview**, **Settings** and **Help** pages, **Check for updates** (or **Install update**
-when one is ready), the data and log folders, and **Exit**. The menu follows the app's light or dark
+when one is ready), the data and log folders, and **Exit**. **Check for updates** doesn't open the
+window: the menu stays open, says it is checking, then offers **Install update** or says the result.
+When an automatic check finds a new version, a Windows notice says so too, whether the window is open or
+hidden; clicking it opens EntityTracker. The menu follows the app's light or dark
 appearance. Turn this off in **Settings → General** to have closing the window quit the app.
 
 ![The notification area menu: Open EntityTracker, Last synced, Sync now, the pages, updates, the data and log folders, and Exit](images/light/notification-area-menu.png)
